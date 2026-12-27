@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import type AudioPlayer from '../other/player';
 import type PlayerQueue from '../other/playerQueue';
@@ -52,24 +52,26 @@ export function usePlayerNavigation(
   const audioPlayer =
     playerInstance instanceof HTMLAudioElement ? null : (playerInstance as AudioPlayer);
   const changeQueueCurrentSongIndex = useCallback(
-    (currentSongIndex: number, _isPlaySong = true) => {
-      // Use PlayerQueue's moveToPosition method
-      const moved = playerQueue.moveToPosition(currentSongIndex);
-
-      if (!moved) {
-        return console.error('Failed to move to position:', currentSongIndex);
-      }
-
-      const songId = playerQueue.currentSongId;
-      if (songId == null) {
-        return console.error('Selected song id not found.');
-      }
-
-      // Song will be auto-loaded by AudioPlayer's positionChange listener
-      // The _isPlaySong parameter is kept for backward compatibility but no longer used
+    (index: number, play = true) => {
+      if (play && audioPlayer) audioPlayer.playSongAtPosition(index);
+      else playerQueue.moveToPosition(index);
     },
-    [playerQueue]
+    [audioPlayer, playerQueue]
   );
+
+  useEffect(() => {
+    if (!audioPlayer) return;
+    const onRepeat = () => {
+      const song = store.state.currentSongData;
+      if (song?.songId) recordListeningData(song.songId, song.duration, true, song.isKnownSource);
+    };
+    audioPlayer.on('repeatOne', onRepeat);
+    audioPlayer.on('repeatSong', onRepeat);
+    return () => {
+      audioPlayer.off('repeatOne', onRepeat);
+      audioPlayer.off('repeatSong', onRepeat);
+    };
+  }, [audioPlayer, recordListeningData]);
 
   const handleSkipBackwardClick = useCallback(() => {
     // Use AudioPlayer's skipBackward if available
@@ -87,7 +89,7 @@ export function usePlayerNavigation(
 
     if (player.currentTime > 5) {
       player.currentTime = 0;
-    } else if (typeof playerQueue.currentSongId === 'string') {
+    } else if (playerQueue.currentSongId !== null) {
       if (playerQueue.hasPrevious) {
         playerQueue.moveToPrevious();
         // Song will be auto-loaded by AudioPlayer's positionChange listener
@@ -107,14 +109,6 @@ export function usePlayerNavigation(
     (reason: SongSkipReason = 'USER_SKIP') => {
       // Use AudioPlayer's skipForward if available
       if (audioPlayer) {
-        // Set up listener for repeat event to record listening data
-        if (reason !== 'USER_SKIP') {
-          const handleRepeat = (data: { songId: number; duration: number }) => {
-            recordListeningData(data.songId, data.duration, true);
-            audioPlayer.off('repeatSong', handleRepeat);
-          };
-          audioPlayer.on('repeatSong', handleRepeat);
-        }
         audioPlayer.skipForward(reason);
         return;
       }

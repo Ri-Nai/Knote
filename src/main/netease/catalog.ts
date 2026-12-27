@@ -154,8 +154,17 @@ export const getNeteasePlaylist = async (
 
   const missingSongs = missingIds.length > 0 ? await getNeteaseSongSummaries(missingIds) : [];
   const summaries = [...inlineSongs, ...missingSongs];
-
-  return { playlist, songs: summaries };
+  if (!playlistRaw.trackIds?.length) return { playlist, songs: summaries };
+  // Some responses omit tracks in the middle. The detail endpoint can return
+  // missing tracks in any order. Use the playlist order, including repeats.
+  const byId = new Map(summaries.map(song => [song.neteaseSongId, song]));
+  const listed = new Set<number>();
+  const ordered = playlistRaw.trackIds.flatMap(({ id }) => {
+    const song = byId.get(id);
+    listed.add(id);
+    return song ? [song] : [];
+  });
+  return { playlist, songs: [...ordered, ...summaries.filter(song => !listed.has(song.neteaseSongId))] };
 };
 
 export const getNeteaseAlbum = async (albumId: string | number): Promise<{

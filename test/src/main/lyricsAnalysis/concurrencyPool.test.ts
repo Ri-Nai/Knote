@@ -337,17 +337,15 @@ describe('ConcurrencyWindow', () => {
     window.onThrottled(1000);
     expect(window.isCoolingDown()).toBe(true);
 
-    let waited = false;
-    const waitPromise = window.waitThroughCooldown().then(() => {
-      waited = true;
-    });
+    const onReady = vi.fn();
+    const waitPromise = window.waitThroughCooldown().then(onReady);
 
     // While still cooling the wait hangs; after time passes it resolves.
     await vi.advanceTimersByTimeAsync(999);
-    expect(waited).toBe(false);
+    expect(onReady).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await waitPromise;
-    expect(waited).toBe(true);
+    expect(onReady).toHaveBeenCalledOnce();
   });
 });
 

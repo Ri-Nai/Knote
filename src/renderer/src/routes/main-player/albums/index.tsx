@@ -4,6 +4,7 @@ import { albumSortOptions } from '@renderer/components/AlbumsPage/AlbumOptions';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -81,6 +82,10 @@ function AlbumsPage() {
   }, [sortingOrder]);
 
   const selectAllHandler = useSelectAllHandler(albumsData, 'album', 'albumId');
+
+  if (window.api.properties.platform === 'darwin' && !albumsData?.length) {
+    return <LibraryEmptyState title={t('common.album_other')} icon="album" />;
+  }
 
   return (
     <MainContainer

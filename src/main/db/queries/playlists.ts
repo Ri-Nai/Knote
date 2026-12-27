@@ -177,12 +177,10 @@ export const linkSongsWithPlaylist = async (
   playlistId: number,
   trx: DB | DBTransaction = db
 ) => {
-  const records = songIds.map((songId) => ({
-    playlistId: playlistId,
-    songId: songId
-  }));
-
-  await trx.insert(playlistsSongs).values(records);
+  if (!songIds.length) return 0;
+  const records = [...new Set(songIds)].map((songId) => ({ playlistId, songId }));
+  const result = await trx.insert(playlistsSongs).values(records).onConflictDoNothing();
+  return result.affectedRows ?? 0;
 };
 
 export const unlinkSongsFromPlaylist = async (

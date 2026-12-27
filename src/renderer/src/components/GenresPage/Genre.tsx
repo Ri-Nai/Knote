@@ -1,3 +1,4 @@
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
@@ -29,11 +30,10 @@ const Genre = (props: GenreProp) => {
     (state) => state.multipleSelectionsData.isEnabled
   );
   const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const { addToEnd } = useQueueOperations();
 
   const {
     createQueue,
-    updateQueueData,
     addNewNotifications,
     updateContextMenuData,
     toggleMultipleSelections,
@@ -85,7 +85,7 @@ const Genre = (props: GenreProp) => {
       const { multipleSelections: genreIds } = multipleSelectionsData;
       window.api.genresData
         .getGenresData(genreIds)
-        .then((genres) => {
+        .then(({ data: genres }) => {
           if (Array.isArray(genres) && genres.length > 0) {
             const genreSongIds = genres
               .map((genre) => genre.songs.map((song) => song.songId))
@@ -121,7 +121,7 @@ const Genre = (props: GenreProp) => {
     const { multipleSelections: genreIds } = multipleSelectionsData;
     window.api.genresData
       .getGenresData(genreIds)
-      .then((genres) => {
+      .then(({ data: genres }) => {
         if (Array.isArray(genres) && genres.length > 0) {
           const genreSongIds = genres.map((genre) => genre.songs.map((song) => song.songId)).flat();
 
@@ -137,10 +137,7 @@ const Genre = (props: GenreProp) => {
       })
       .then((songs) => {
         if (Array.isArray(songs)) {
-          queue.songIds.push(
-            ...songs.filter((song) => !song.isBlacklisted).map((song) => song.songId)
-          );
-          updateQueueData(undefined, queue.songIds);
+          addToEnd(songs.filter((song) => !song.isBlacklisted).map((song) => song.songId));
           addNewNotifications([
             {
               id: 'newSongsToQueue',
@@ -154,7 +151,7 @@ const Genre = (props: GenreProp) => {
         return undefined;
       })
       .catch((err) => console.error(err));
-  }, [addNewNotifications, multipleSelectionsData, queue.songIds, t, updateQueueData]);
+  }, [addNewNotifications, multipleSelectionsData, t, addToEnd]);
 
   const isAMultipleSelection = useMemo(() => {
     if (!multipleSelectionsData.isEnabled) return false;
@@ -198,8 +195,7 @@ const Genre = (props: GenreProp) => {
         handlerFunction: () => {
           if (isMultipleSelectionsEnabled) addToQueueForMultipleSelections();
           else {
-            queue.songIds.push(...songIds);
-            updateQueueData(undefined, queue.songIds);
+            addToEnd(songIds);
             addNewNotifications([
               {
                 id: 'newSongsToQueue',
@@ -256,9 +252,8 @@ const Genre = (props: GenreProp) => {
     playGenreSongs,
     toggleMultipleSelections,
     addToQueueForMultipleSelections,
-    queue,
     songIds,
-    updateQueueData,
+    addToEnd,
     addNewNotifications,
     isMultipleSelectionEnabled,
     genreId,

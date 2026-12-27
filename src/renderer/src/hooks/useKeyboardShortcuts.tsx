@@ -1,8 +1,7 @@
 import i18n from '@renderer/i18n';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, type ReactNode } from 'react';
-import { lazy } from 'react';
+import { lazy, useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import storage from '../utils/localStorage';
@@ -275,7 +274,9 @@ export function useKeyboardShortcuts(dependencies: KeyboardShortcutDependencies)
             navigate({ to: '/main-player/netease/search' });
             break;
           case 'appShortcutsPrompt.goToLyrics':
-            navigate({ to: '/main-player/lyrics' });
+            if (window.api.properties.platform === 'darwin') {
+              if (!document.querySelector('.full-screen-player')) navigate({ to: '/fullscreen-player' });
+            } else navigate({ to: '/main-player/lyrics' });
             break;
           case 'appShortcutsPrompt.goToQueue':
             navigate({ to: '/main-player/queue' });

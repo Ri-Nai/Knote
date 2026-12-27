@@ -20,6 +20,7 @@ import {
 } from './analysisWorkerClient';
 import {
   buildLyricsAnalysisFingerprint,
+  manualLyricsKey,
   mergeLyricsAnalysisCache,
   readLyricsAnalysisPartialCache
 } from './cacheRepository';
@@ -154,7 +155,58 @@ const buildTelemetrySession = (input: {
   firstLineEmitted: false
 });
 
-export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisRequest) => {
+// Only explicit user actions enter this queue. It outlives views and track changes.
+// Repeated clicks join a job, including when another track is ahead of it.
+const manualJobs = new Map<string, Promise<LyricsAnalysisSnapshot | undefined>>();
+let tail = Promise.resolve();
+
+export const requestManualAnalysis = (request: LyricsAnalysisRequest, resume = false) => {
+  if (!request.lines.length) return Promise.resolve(undefined);
+  const key = manualLyricsKey(request.lines);
+  const pending = manualJobs.get(key);
+  if (pending) return pending;
+  const previous = tail;
+  const job = (async () => {
+    // Browsing a saved result never waits for another song's network request.
+    const saved = await readLyricsAnalysisPartialCache(key, true);
+    if (saved) {
+      const lines = saved.lines.filter(isAnalyzed);
+      const complete = lines.length === request.lines.length;
+      if (complete || !resume) {
+        return {
+          songPath: request.songPath,
+          fingerprint: key,
+          lines,
+          status: complete ? 'cached' : 'ready',
+          updatedAt: saved.generatedAt
+        } satisfies LyricsAnalysisSnapshot;
+      }
+    }
+
+    // Never redirect queued lyrics if the user switches providers mid-queue.
+    const { id, baseURL, modelId } = await getStoredProviderConfig();
+    await previous;
+    return prepareLyricsAnalysisSession(
+      { ...request, forceRefresh: false },
+      { key, resume, id, baseURL, modelId, hasArtifact: Boolean(saved) }
+    );
+  })().finally(() => manualJobs.delete(key));
+  manualJobs.set(key, job);
+  tail = Promise.allSettled([previous, job]).then(() => undefined);
+  return job;
+};
+
+export const prepareLyricsAnalysisSession = async (
+  request: LyricsAnalysisRequest,
+  manual?: {
+    key: string;
+    resume: boolean;
+    hasArtifact: boolean;
+    id?: string;
+    baseURL: string;
+    modelId: string;
+  }
+) => {
   // An empty line list has nothing to analyse, yet a full prepare would still supersede (and
   // now cancel) whatever healthy run is in flight — a pure destructive no-op. Refuse it before
   // touching the generation; the callers' guards (trigger + fullscreen hook) stay as-is, this
@@ -182,13 +234,33 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
   }
   const provider = await getStoredProviderConfig();
   const modelId = provider.modelId || LYRICS_ANALYSIS_DEFAULT_MODEL_ID;
-  const fingerprint = buildLyricsAnalysisFingerprint({
+  const legacyKey = buildLyricsAnalysisFingerprint({
     lines: request.lines,
     uiLanguage: request.uiLanguage,
     modelId
   });
+  const fingerprint = manual?.key ?? legacyKey;
+  if (manual && !manual.hasArtifact) {
+    // An empty artifact records an interrupted attempt even if the first batch
+    // failed before producing a line. Opening the mode again is read-only.
+    const saved = await readLyricsAnalysisPartialCache(legacyKey, true);
+    if (saved) {
+      await mergeLyricsAnalysisCache({ ...saved, fingerprint }, true);
+      const lines = saved.lines.filter(isAnalyzed);
+      const complete = lines.length === request.lines.length;
+      if (complete || !manual.resume) {
+        return {
+          songPath: request.songPath, fingerprint, lines,
+          status: complete ? 'cached' : 'ready', updatedAt: saved.generatedAt
+        } satisfies LyricsAnalysisSnapshot;
+      }
+    }
+  }
 
   const isCurrent = () => generation === activeGeneration;
+
+  if (manual && (manual.id !== provider.id || manual.baseURL !== provider.baseURL ||
+    manual.modelId !== provider.modelId)) return undefined;
 
   if (!provider.baseURL.trim() || !provider.apiKey?.trim()) {
     const snapshot: LyricsAnalysisSnapshot = {
@@ -205,7 +277,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
   // run resumes for just the missing lines. `forceRefresh` bypasses the cache entirely.
   let preCachedLines: LyricsAnalysisLine[] = [];
   if (!request.forceRefresh) {
-    const cached = await readLyricsAnalysisPartialCache(fingerprint);
+    const cached = await readLyricsAnalysisPartialCache(fingerprint, Boolean(manual));
     if (cached && isCurrent()) preCachedLines = cached.lines.filter(isAnalyzed);
   }
 
@@ -256,7 +328,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
     preCachedLines = hits.map((hit) => hit.line);
   }
 
-  if (isCurrent() && lineCacheHits.length > 0) {
+  if (isCurrent() && (manual || lineCacheHits.length > 0)) {
     // Hydrated lines are real analysis results for this fingerprint, so they belong in the
     // song-level artifact too — the next open of this exact song is then a plain full-cache hit.
     await mergeLyricsAnalysisCache({
@@ -269,7 +341,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
       songTitle: request.songTitle,
       lines: lineCacheHits,
       generatedAt: Date.now()
-    }).catch(() => undefined);
+    }, Boolean(manual));
   }
 
   const hasFullCache =
@@ -447,6 +519,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
       sessionId,
       skipResponseFormat,
       initialConcurrency: concurrencySeed,
+      manualOnly: Boolean(manual),
       onFormatRefused: () => {
         // Persist the refusal so every later session skips response_format from the start
         // (magpie's markUnfit). Best-effort: a failed write costs one re-detected 400.
@@ -532,6 +605,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
     });
     return snapshot;
   } catch (error) {
+    flushIfDue(true);
     await flushPromise;
     if (!isCurrent()) return activeSession;
 
@@ -557,6 +631,7 @@ export const prepareLyricsAnalysisSession = async (request: LyricsAnalysisReques
       songPath: request.songPath,
       fingerprint,
       status: 'error',
+      lines: [...streamedLines.values()],
       error: mapped,
       updatedAt: Date.now()
     };

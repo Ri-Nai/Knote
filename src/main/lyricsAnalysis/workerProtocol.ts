@@ -26,6 +26,7 @@ export type WorkerRequest =
       sessionId?: string;
       /** The endpoint is known to reject response_format; the wire request skips the field. */
       skipResponseFormat?: boolean;
+      manualOnly?: boolean;
     }
   | {
       type: 'test';

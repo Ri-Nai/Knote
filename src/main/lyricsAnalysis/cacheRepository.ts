@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
-import { app } from 'electron';
 import path from 'path';
+
+import { app } from 'electron';
 
 import {
   LYRICS_ANALYSIS_PROMPT_VERSION,
@@ -45,38 +46,62 @@ export const buildLyricsAnalysisFingerprint = (input: {
     )
     .digest('hex');
 
+// Manual results belong to the lyrics, independent of model, display language, audio
+// quality and optional readings. Never reuse token offsets across different originals.
+export const manualLyricsKey = (lines: LyricsAnalysisInputLine[]) =>
+  crypto
+    .createHash('sha256')
+    .update(JSON.stringify(['manual-v1', lines.map(({ lineId, text }) => [lineId, text])]))
+    .digest('hex');
+
 const getArtifactPath = (fingerprint: string) =>
   path.join(getLyricsAnalysisCacheDir(), `${fingerprint}.json`);
 
 /**
  * Reads the song-level artifact, tolerating an entry with zero lines — a run that crashed before
- * its first incremental flush. Partial artifacts still matter: whatever lines they hold can
- * hydrate the UI instantly and cut the next run's LLM workload.
+ * its first incremental flush. Partial artifacts still matter: whatever lines they hold can hydrate
+ * the UI instantly and cut the next run's LLM workload.
  */
 export const readLyricsAnalysisPartialCache = async (
-  fingerprint: string
+  fingerprint: string,
+  strict = false
 ): Promise<LyricsAnalysisCacheArtifact | undefined> => {
   const artifact = await readJsonFileOrNull<LyricsAnalysisCacheArtifact>(
     getArtifactPath(fingerprint),
-    (error) =>
+    (error) => {
       logger.warn('Failed to read the partial lyrics analysis cache entry.', {
         error,
         fingerprint
-      })
+      });
+      if (strict) throw new Error('Cannot read the lyrics analysis cache.');
+    }
   );
 
-  if (artifact?.fingerprint !== fingerprint || !Array.isArray(artifact.lines)) return undefined;
+  if (artifact === undefined) return undefined;
+  if (
+    artifact?.fingerprint !== fingerprint ||
+    !Array.isArray(artifact.lines) ||
+    !artifact.lines.every(
+      (line) => line && typeof line.lineId === 'string' && Array.isArray(line.tokens)
+    )
+  ) {
+    if (strict) throw new Error('Invalid lyrics analysis cache.');
+    return undefined;
+  }
 
   return artifact;
 };
 
 /**
  * Merges `incoming` lines into whatever is already on disk for this fingerprint and writes the
- * union atomically. Line ids already present are overwritten (later, repaired analyses win);
- * ids not present stay. This is what makes mid-run flushes and resume runs accumulate safely.
+ * union atomically. Line ids already present are overwritten (later, repaired analyses win); ids
+ * not present stay. This is what makes mid-run flushes and resume runs accumulate safely.
  */
-export const mergeLyricsAnalysisCache = async (artifact: LyricsAnalysisCacheArtifact) => {
-  const existing = await readLyricsAnalysisPartialCache(artifact.fingerprint);
+export const mergeLyricsAnalysisCache = async (
+  artifact: LyricsAnalysisCacheArtifact,
+  strict = false
+) => {
+  const existing = await readLyricsAnalysisPartialCache(artifact.fingerprint, strict);
   const mergedLines = new Map((existing?.lines ?? []).map((line) => [line.lineId, line]));
   for (const line of artifact.lines) mergedLines.set(line.lineId, line);
 
@@ -86,12 +111,13 @@ export const mergeLyricsAnalysisCache = async (artifact: LyricsAnalysisCacheArti
     generatedAt: Date.now()
   };
 
-  await writeLyricsAnalysisCache(merged);
+  await writeLyricsAnalysisCache(merged, strict);
   return merged;
 };
 
 export const writeLyricsAnalysisCache = async (
-  artifact: LyricsAnalysisCacheArtifact
+  artifact: LyricsAnalysisCacheArtifact,
+  strict = false
 ): Promise<void> => {
   const artifactPath = getArtifactPath(artifact.fingerprint);
   const tempPath = getJsonTmpPath(artifactPath);
@@ -101,5 +127,6 @@ export const writeLyricsAnalysisCache = async (
   } catch (error) {
     logger.warn('Failed to write the lyrics analysis cache entry.', { error });
     await fs.rm(tempPath, { force: true }).catch(() => undefined);
+    if (strict) throw new Error('Cannot save the lyrics analysis cache.');
   }
 };

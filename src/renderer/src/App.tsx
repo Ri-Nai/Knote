@@ -1,9 +1,10 @@
+import { CURRENT_AGREEMENT_VERSION } from '@common/agreement';
 // ? BASE IMPORTS
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 
-import i18n from './i18n';
-
 import './assets/styles/styles.css';
+import './assets/styles/mac.css';
+import './assets/styles/listening.css';
 import 'material-symbols/rounded.css';
 // ? MAIN APP COMPONENTS
 import ErrorBoundary from './components/ErrorBoundary';
@@ -33,15 +34,11 @@ import { useQueueManagement } from './hooks/useQueueManagement';
 import { useUpNextPopup } from './hooks/useUpNextPopup';
 import { useUserPreferences } from './hooks/useUserPreferences';
 import { useWindowManagement } from './hooks/useWindowManagement';
+import i18n from './i18n';
 import { registerNeteaseLikeNotifier } from './other/neteaseLikes';
-import {
-  getNeteaseBlockNotification,
-  registerNeteaseBlockNotifier
-} from './other/neteasePlayback';
+import { getNeteaseBlockNotification, registerNeteaseBlockNotifier } from './other/neteasePlayback';
 import { initializeQueue } from './other/queueSingleton';
 import storage from './utils/localStorage';
-
-import { CURRENT_AGREEMENT_VERSION } from '@common/agreement';
 
 // ? PROMPTS
 const AgreementPrompt = lazy(() => import('./components/AgreementPrompt/AgreementPrompt'));
@@ -93,11 +90,34 @@ export default function App() {
   );
   const isAgreementPending = (agreedAgreementVersion ?? 0) < CURRENT_AGREEMENT_VERSION;
 
-  // ? INITIALIZE QUEUE (singleton with store sync)
-  // This must be called before useAudioPlayer to ensure queue is ready
+  if (isAgreementPending) {
+    return (
+      <ErrorBoundary>
+        <div className="first-launch bg-background-color-1 dark:bg-dark-background-color-1 h-screen">
+          <Suspense fallback={null}>
+            <AgreementPrompt
+              isOpen
+              onAccept={() =>
+                storage.preferences.setPreferences(
+                  'agreedAgreementVersion',
+                  CURRENT_AGREEMENT_VERSION
+                )
+              }
+              onDecline={() => window.api.windowControls.closeApp()}
+            />
+          </Suspense>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+  return <PlayerApp />;
+}
+
+// Keep playback restoration, account queries and global shortcuts outside the consent dialog.
+function PlayerApp() {
   useEffect(() => {
-    if (!isAgreementPending) initializeQueue();
-  }, [isAgreementPending]);
+    initializeQueue();
+  }, []);
 
   // ? INITIALIZE PLAYER AND QUEUE (singleton instances via custom hooks)
   const player = useAudioPlayer();
@@ -122,9 +142,7 @@ export default function App() {
   // Blocked NetEase songs (VIP paywall / trial off) raise corner notifications from the queue's
   // auto-advance path, which lives outside React — same pattern as the likes notifier above.
   registerNeteaseBlockNotifier((error) =>
-    addNewNotifications([
-      getNeteaseBlockNotification(error, (key: string) => i18n.t(key as never))
-    ])
+    addNewNotifications([getNeteaseBlockNotification(error, (key: string) => i18n.t(key as never))])
   );
 
   // ? INITIALIZE DYNAMIC THEME
@@ -255,13 +273,7 @@ export default function App() {
 
   // ? INITIALIZE QUEUE MANAGEMENT
   // Queue management hook handles queue creation, updates, and shuffle operations
-  const {
-    createQueue,
-    updateQueueData,
-    toggleQueueShuffle,
-    toggleShuffling,
-    changeUpNextSongData
-  } = useQueueManagement({
+  const { createQueue, updateQueueData, toggleQueueShuffle, toggleShuffling } = useQueueManagement({
     playerQueue,
     playSong
   });
@@ -312,7 +324,6 @@ export default function App() {
     playSongFromUnknownSource,
     playSong,
     createQueue,
-    changeUpNextSongData,
     managePlaybackErrors,
     resetErrorCount,
     toggleSongPlayback,
@@ -327,7 +338,6 @@ export default function App() {
       updateCurrentSongData,
       updateContextMenuData,
       changePromptMenuData,
-      changeUpNextSongData,
       updatePromptMenuHistoryIndex,
       playSong,
       addNewNotifications,
@@ -361,7 +371,6 @@ export default function App() {
     updateCurrentSongData,
     updateContextMenuData,
     changePromptMenuData,
-    changeUpNextSongData,
     updatePromptMenuHistoryIndex,
     playSong,
     addNewNotifications,
@@ -410,20 +419,7 @@ export default function App() {
           <NotificationPanel />
           {/* App-level lyrics-analysis trigger: starts the LLM session as soon as a song plays
               with synced lyrics ready, instead of waiting for the fullscreen player to mount. */}
-          <LyricsAnalysisTrigger />
-          {/* Blocking consent dialog for docs/agreement.md; shown above everything. */}
-          <Suspense fallback={null}>
-            <AgreementPrompt
-              isOpen={isAgreementPending}
-              onAccept={() =>
-                storage.preferences.setPreferences(
-                  'agreedAgreementVersion',
-                  CURRENT_AGREEMENT_VERSION
-                )
-              }
-              onDecline={() => window.api.windowControls.closeApp()}
-            />
-          </Suspense>
+          {window.api.properties.platform !== 'darwin' && <LyricsAnalysisTrigger />}
         </div>
       </AppUpdateContext.Provider>
       {/* <TanStackRouterDevtools position="bottom-right" /> */}

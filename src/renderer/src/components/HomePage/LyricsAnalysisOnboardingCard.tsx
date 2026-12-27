@@ -37,9 +37,22 @@ const LyricsAnalysisOnboardingCard = () => {
 
   if (hasProfiles !== false) return null;
 
+  const setup = () => void navigate({ to: '/main-player/settings', hash: 'lyrics-analysis-settings-container' });
+  if (window.api.properties.platform === 'darwin') {
+    return (
+      <div className="lyrics-analysis-onboarding-card" title={t('lyricsAnalysis.onboarding.description')}>
+        <button type="button" onClick={setup}>
+          <span aria-hidden className="mac-lyrics-icon material-icons-round-outlined">translate</span>
+          {t('lyricsAnalysis.onboarding.title')}
+          <span aria-hidden className="material-icons-round-outlined">chevron_right</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <SecondaryContainer className="appear-from-bottom mt-4 h-fit max-h-full w-full pb-4 pl-8 pr-2">
-      <div className="lyrics-analysis-onboarding-card flex flex-col gap-4 rounded-2xl bg-background-color-2/50 px-6 py-5 dark:bg-dark-background-color-2/50 sm:flex-row sm:items-center sm:justify-between">
+    <SecondaryContainer className="appear-from-bottom mt-4 h-fit max-h-full w-full pl-8 pr-5">
+      <div className="lyrics-analysis-onboarding-card flex items-center justify-between gap-4 rounded-2xl bg-background-color-2/50 px-6 py-5 dark:bg-dark-background-color-2/50 sm:flex-col sm:items-start">
         <div className="flex min-w-0 items-center gap-4">
           <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight text-4xl">
             translate
@@ -48,19 +61,17 @@ const LyricsAnalysisOnboardingCard = () => {
             <p className="text-font-color dark:text-dark-font-color text-lg font-medium">
               {t('lyricsAnalysis.onboarding.title')}
             </p>
-            <p className="text-font-color-dimmed dark:text-dark-font-color-dimmed text-sm">
+            <p className="text-font-color dark:text-dark-font-color mt-1 text-sm opacity-70">
               {t('lyricsAnalysis.onboarding.description')}
             </p>
           </div>
         </div>
         <Button
-          className="mr-0! shrink-0 self-start sm:self-center"
+          className="mr-0! shrink-0 rounded-xl border border-current/15 dark:border-current/15"
           label={t('lyricsAnalysis.onboarding.setup')}
           iconName="arrow_forward"
           iconClassName="material-icons-round-outlined"
-          clickHandler={() =>
-            void navigate({ to: '/main-player/settings', hash: 'lyrics-analysis-settings-container' })
-          }
+          clickHandler={setup}
         />
       </div>
     </SecondaryContainer>

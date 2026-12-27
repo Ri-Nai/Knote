@@ -28,7 +28,7 @@ export interface QueueManagementDependencies {
  *   function App() {
  *     const playerQueue = usePlayerQueue();
  *
- *     const { createQueue, toggleQueueShuffle, changeUpNextSongData } = useQueueManagement({
+ *     const { createQueue, toggleQueueShuffle } = useQueueManagement({
  *       playerQueue,
  *       playSong
  *     });
@@ -40,7 +40,6 @@ export interface QueueManagementDependencies {
  *     toggleQueueShuffle();
  *
  *     // Update up next song
- *     changeUpNextSongData(nextSongData);
  *   }
  *   ```;
  *
@@ -81,7 +80,10 @@ export function useQueueManagement(dependencies: QueueManagementDependencies) {
       startPlaying = false
     ) => {
       // Replace the queue with new songs, starting at position 0
-      playerQueue.replaceQueue(newQueue, 0, true, {
+      // Explicit "shuffle and play" should not always start at the first row.
+      const start =
+        isShuffleQueue && startPlaying ? Math.floor(Math.random() * newQueue.length) : 0;
+      playerQueue.replaceQueue(newQueue, start, true, {
         queueId: queueId === undefined ? undefined : String(queueId),
         queueType
       });
@@ -158,9 +160,23 @@ export function useQueueManagement(dependencies: QueueManagementDependencies) {
       playCurrentSongIndex = true,
       restoreAndClearPreviousQueue = false
     ) => {
-      // Replace queue with new songs if provided
+      // Edits without an explicit cursor (append, remove, reorder) must not
+      // restart the first track. Preserve the current occurrence if possible.
+      const editing = newQueue !== undefined && currentSongIndex == null;
       if (newQueue) {
-        playerQueue.replaceQueue(newQueue, currentSongIndex ?? 0, true);
+        const current = playerQueue.currentSongId;
+        const retained =
+          newQueue[playerQueue.position] === current
+            ? playerQueue.position
+            : current === null
+              ? -1
+              : newQueue.indexOf(current);
+        const fallback = Math.min(playerQueue.position, newQueue.length - 1);
+        playerQueue.replaceQueue(
+          newQueue,
+          currentSongIndex ?? (retained < 0 ? fallback : retained),
+          true
+        );
       } else if (typeof currentSongIndex === 'number') {
         // Just update position without replacing queue
         playerQueue.moveToPosition(currentSongIndex);
@@ -180,29 +196,23 @@ export function useQueueManagement(dependencies: QueueManagementDependencies) {
       }
 
       // Update shuffle state
-      toggleShuffling(isShuffleQueue);
-
-      // Persist to localStorage
-      // Event listeners already handle localStorage sync
-      // storage.queue.setQueue(playerQueue);
+      // Moving the cursor within an existing shuffle keeps its restore mapping.
+      if (newQueue || isShuffleQueue || restoreAndClearPreviousQueue) {
+        toggleShuffling(isShuffleQueue);
+      }
 
       // Start playing if requested
-      if (playCurrentSongIndex && playerQueue.currentSongId) {
+      if (!editing && playCurrentSongIndex && playerQueue.currentSongId) {
         playSong(playerQueue.currentSongId);
       }
     },
     [playSong, playerQueue, toggleShuffling]
   );
 
-  const changeUpNextSongData = useCallback((upNextSongData?: AudioPlayerData) => {
-    dispatch({ type: 'UP_NEXT_SONG_DATA_CHANGE', data: upNextSongData });
-  }, []);
-
   return {
     createQueue,
     updateQueueData,
     toggleQueueShuffle,
-    toggleShuffling,
-    changeUpNextSongData
+    toggleShuffling
   };
 }

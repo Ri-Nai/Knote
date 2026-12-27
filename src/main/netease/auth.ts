@@ -1,8 +1,17 @@
-import { dataUpdateEvent } from '../main';
-import logger from '../logger';
-import { callNetease, callNeteaseForBody, QR_STATE_CONFIRMED, QR_STATE_EXPIRED, QR_STATE_SCANNED, QR_STATE_WAITING } from './client';
 import type { NeteaseSessionProfile } from '../../common/netease';
+import logger from '../logger';
+import { dataUpdateEvent } from '../main';
 import { ensureNeteaseAnonymousSession } from './anonymousSession';
+import {
+  isNeteaseAuthError,
+  callNetease,
+  callNeteaseForBody,
+  QR_STATE_CONFIRMED,
+  QR_STATE_EXPIRED,
+  QR_STATE_SCANNED,
+  QR_STATE_WAITING
+} from './client';
+import { cookieToJson } from './core/cookie';
 import {
   clearNeteaseSession,
   readNeteaseSession,
@@ -53,14 +62,14 @@ export const checkNeteaseQrLogin = async (key: string): Promise<NeteaseQrPollRes
 
   // Success: the body.cookie is the joined MUSIC_U session; persist it.
   const cookie = body.cookie;
-  if (typeof cookie !== 'string' || !cookie.includes('MUSIC_U')) {
+  if (typeof cookie !== 'string' || !cookieToJson(cookie).MUSIC_U) {
     logger.warn('NetEase QR login confirmed without a MUSIC_U cookie.', { code });
     return { state: 'error' };
   }
 
-  await writeNeteaseSession(cookie);
+  await writeNeteaseSession(cookie, undefined, true);
 
-  const profile = await fetchNeteaseProfile();
+  const profile = await fetchNeteaseProfile().catch(() => undefined);
   if (profile) await updateNeteaseSessionProfile(profile);
 
   broadcastNeteaseSessionChange();
@@ -80,7 +89,8 @@ const fetchNeteaseProfile = async (): Promise<NeteaseSessionProfile | undefined>
     const profile = payload.profile ?? undefined;
 
     // An anonymous ("anonimous" in NCM spelling) account is not a real login.
-    if (!account?.id || payload.anonimous === true) return undefined;
+    if (payload.account === null || payload.anonimous === true) return undefined;
+    if (!account?.id) throw new Error('Incomplete login status');
 
     return {
       userId: account.id,
@@ -89,14 +99,14 @@ const fetchNeteaseProfile = async (): Promise<NeteaseSessionProfile | undefined>
       vipType: profile?.vipType ?? 0
     };
   } catch (error) {
-    logger.warn('Failed to fetch the NetEase profile snapshot.', { error });
-    return undefined;
+    if (isNeteaseAuthError(error)) return undefined;
+    throw error;
   }
 };
 
 export const getNeteaseMe = async (): Promise<NeteaseSessionProfile | undefined> => {
   const session = await readNeteaseSession();
-  if (session?.profile) return session.profile;
+  if (!session || session.profile) return session?.profile;
 
   const profile = await fetchNeteaseProfile();
   if (profile) {
@@ -111,11 +121,12 @@ export const getNeteaseMe = async (): Promise<NeteaseSessionProfile | undefined>
  * failed validation clears the session and lets the UI show its logged-out state.
  */
 export const revalidateNeteaseSession = async (): Promise<void> => {
-  const session = await readNeteaseSession();
-  if (!session) return;
-
   try {
+    const session = await readNeteaseSession();
+    if (!session) return;
     const profile = await fetchNeteaseProfile();
+    const current = await readNeteaseSession();
+    if (current?.cookies.MUSIC_U !== session.cookies.MUSIC_U) return;
     if (profile) {
       await updateNeteaseSessionProfile(profile);
     } else {

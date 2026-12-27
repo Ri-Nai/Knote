@@ -1,3 +1,4 @@
+import { tryDecodeNeteaseSongId } from '@common/netease';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
 /* eslint-disable jsx-a11y/no-static-element-interactions */
@@ -15,7 +16,6 @@ type Props = {
 };
 
 const UpNextSongPopup = (props: Props) => {
-  const currentSongData = useStore(store, (state) => state.currentSongData);
   const queue = useStore(store, (state) => state.localStorage.queue);
 
   const { t } = useTranslation();
@@ -24,8 +24,8 @@ const UpNextSongPopup = (props: Props) => {
   const { onPopupAppears, isSemiTransparent = false, className } = props;
   const { registerUpNextPopupFn } = useContext(AppUpdateContext);
 
-  const [upNextSongData, setUpNextSongData] = useState<SongData>();
-  const upNextSongDataCache = useRef<SongData>(null as unknown as SongData);
+  const [upNextSongData, setUpNextSongData] = useState<SongData | NeteaseSongSummary>();
+  const upNextSongDataCache = useRef<SongData | NeteaseSongSummary | undefined>(undefined);
 
   useEffect(() => {
     onPopupAppears(!!upNextSongData);
@@ -43,103 +43,56 @@ const UpNextSongPopup = (props: Props) => {
     }, 10000);
   }, []);
 
-  // Register showPopup so external callers (e.g. hover on Next button) can trigger it.
   useEffect(() => {
     registerUpNextPopupFn(showPopup);
+    let lastPress = 0;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Control' || event.repeat) return;
+      const now = Date.now();
+      if (now - lastPress < 300) showPopup();
+      lastPress = now;
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      registerUpNextPopupFn(() => undefined);
+    };
   }, [registerUpNextPopupFn, showPopup]);
 
+  const nextId = queue.position == null ? undefined : queue.songIds[queue.position + 1];
   useEffect(() => {
-    let ctrlPressed = false;
-    let lastCtrlPressTime = 0;
-    const abortController = new AbortController();
-
-    document.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.key === 'Control') {
-          const currentTime = new Date().getTime();
-          if (currentTime - lastCtrlPressTime < 300 && ctrlPressed) {
-            // Double Ctrl key press detected
-            showPopup();
-
-            // Reset flag and time for next detection
-            ctrlPressed = false;
-            lastCtrlPressTime = 0;
-          } else {
-            // First Ctrl key press or not in quick succession
-            ctrlPressed = true;
-            lastCtrlPressTime = currentTime;
-          }
-        }
-      },
-      { signal: abortController.signal }
-    );
-
-    document.addEventListener(
-      'keyup',
-      (event) => {
-        if (event.key === 'Control') {
-          // Reset flag on Ctrl key release
-          ctrlPressed = false;
-          lastCtrlPressTime = 0;
-        }
-      },
-      { signal: abortController.signal }
-    );
-
-    return () => {
-      abortController.abort();
-    };
-  }, [showPopup]);
-
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    let timeoutId: NodeJS.Timeout;
-    if (queue.songIds.length > 1 && queue.position !== null) {
-      setUpNextSongData(undefined);
-      const nextSongIndex = queue.songIds[queue.position + 1];
-
-      if (nextSongIndex) {
-        timeoutId = setTimeout(
-          () =>
-            window.api.audioLibraryControls
-              .getSongInfo([nextSongIndex])
-              .then((res) => {
-                if (res && res[0]) {
-                  const [nextSongData] = res;
-                  upNextSongDataCache.current = nextSongData;
-
-                  intervalRef.current = setInterval(showPopup, 40000);
-                }
-
-                return undefined;
-              })
-              .catch((err) => console.error(err)),
-          5000
-        );
+    let active = true;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    upNextSongDataCache.current = undefined;
+    setUpNextSongData(undefined);
+    if (!nextId) return;
+    const timer = setTimeout(async () => {
+      try {
+        const remoteId = tryDecodeNeteaseSongId(nextId);
+        const next =
+          remoteId === null
+            ? (await window.api.audioLibraryControls.getSongInfo([nextId]))?.[0]
+            : await window.api.neteaseControls.getSongSummary(remoteId);
+        if (!active || !next) return;
+        upNextSongDataCache.current = next;
+        interval = setInterval(showPopup, 40000);
+      } catch (error) {
+        if (active) console.error('Unable to load next track details', error);
       }
-    }
-
+    }, 400);
     return () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      active = false;
+      clearTimeout(timer);
+      clearInterval(interval);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
-  }, [queue.position, queue.songIds, showPopup]);
+  }, [nextId, showPopup]);
 
-  const showSongInfoPage = useCallback(
-    (songId: number) =>
-      currentSongData.isKnownSource
-        ? navigate({
-            to: '/main-player/songs/$songId',
-            params: { songId: String(songId) }
-          })
-        : undefined,
-    [navigate, currentSongData.isKnownSource]
-  );
+  const online = (upNextSongData?.songId ?? 0) < 0;
+  const showSongInfoPage = (songId: number) =>
+    online
+      ? navigate({ to: '/main-player/queue' })
+      : navigate({ to: '/main-player/songs/$songId', params: { songId: String(songId) } });
 
   return upNextSongData ? (
     <div
@@ -153,39 +106,34 @@ const UpNextSongPopup = (props: Props) => {
         <span className="text-font-color-highlight dark:text-dark-font-color-highlight font-medium">
           {t('player.upNext')}
         </span>{' '}
-        <span
+        <button
+          type="button"
           className="cursor-pointer outline-offset-1 hover:underline focus-visible:outline!"
           onClick={() => showSongInfoPage(upNextSongData.songId)}
-          onKeyDown={(e) => e.key === 'Enter' && showSongInfoPage(upNextSongData.songId)}
         >
           {upNextSongData.title}
-        </span>
+        </button>
         {upNextSongData.artists && upNextSongData.artists.length > 0 && (
           <>
             {' '}
             <span className="text-font-color-highlight dark:text-dark-font-color-highlight font-medium">
               {t('player.by')}
             </span>{' '}
-            <span
+            <button
+              type="button"
               className="cursor-pointer outline-offset-1 hover:underline focus-visible:outline!"
               onClick={() =>
                 upNextSongData?.artists![0] &&
                 navigate({
-                  to: '/main-player/artists/$artistId',
-                  params: { artistId: String(upNextSongData.artists[0].artistId) }
-                })
-              }
-              onKeyDown={(e) =>
-                e.key === 'Enter' &&
-                upNextSongData?.artists![0] &&
-                navigate({
-                  to: '/main-player/artists/$artistId',
+                  to: online
+                    ? '/main-player/netease/artists/$artistId'
+                    : '/main-player/artists/$artistId',
                   params: { artistId: String(upNextSongData.artists[0].artistId) }
                 })
               }
             >
               {upNextSongData.artists[0].name}
-            </span>
+            </button>
             {upNextSongData.artists.length - 1 > 0 && (
               <span className="opacity-80"> +{upNextSongData.artists.length - 1}</span>
             )}

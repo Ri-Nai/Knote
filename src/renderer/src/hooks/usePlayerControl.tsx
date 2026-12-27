@@ -94,9 +94,13 @@ export function usePlayerControl(
     (songId: number, isStartPlay = true, playAsCurrentSongIndex = false) => {
       console.log('[playSong]', { songId, isStartPlay, playAsCurrentSongIndex });
 
+      refStartPlay.current = false;
       if (typeof songId === 'number') {
         return audioPlayer.playSongById(songId, {
           autoPlay: isStartPlay,
+          resumeAt: !isStartPlay && store.state.localStorage.playback.currentSong.songId === songId
+            ? store.state.localStorage.playback.currentSong.stoppedPosition
+            : undefined,
           recordListening: true,
           onError: (error) => {
             console.error('Error playing song via AudioPlayer:', error);
@@ -137,7 +141,7 @@ export function usePlayerControl(
         const { isKnownSource } = audioPlayerData;
         if (isKnownSource) playSong(audioPlayerData.songId);
         else {
-          console.log('playSong', audioPlayerData.path);
+          audioPlayer.cancelSongLoad();
           dispatch({
             type: 'CURRENT_SONG_DATA_CHANGE',
             data: audioPlayerData
@@ -150,7 +154,7 @@ export function usePlayerControl(
         }
       }
     },
-    [playSong, recordListeningData, toggleSongPlayback, player]
+    [playSong, recordListeningData, toggleSongPlayback, player, audioPlayer]
   );
 
   const updateCurrentSongData = useCallback(

@@ -12,9 +12,11 @@ import removeSongsFromLibrary from '../removeSongsFromLibrary';
 
 const getFolderDirs = async (folderPath: string) => {
   try {
-    const dirs = await fs.readdir(folderPath);
-    const supportedDirs = dirs.filter((dir) =>
-      supportedMusicExtensions.includes(path.extname(dir))
+    const dirs = await fs.readdir(folderPath, { withFileTypes: true });
+    const supportedDirs = dirs.filter(
+      (dir) =>
+        !dir.isDirectory() &&
+        supportedMusicExtensions.includes(path.extname(dir.name).toLowerCase())
     );
     return supportedDirs;
   } catch (error) {
@@ -30,7 +32,8 @@ const tryToRemoveSongFromLibrary = async (
 ) => {
   try {
     const fullPath = path.normalize(path.join(folderPath, filename));
-    await removeSongsFromLibrary([fullPath], abortSignal);
+    const removed = await removeSongsFromLibrary([fullPath], abortSignal);
+    if (!removed?.success) return;
     sendMessageToRenderer({
       messageCode: 'SONG_DELETED',
       data: { name: filename }
@@ -48,17 +51,22 @@ const checkFolderForContentModifications = async (
   logger.debug('Started checking folder for modifications.');
 
   const folder = await getFolderFromPath(folderPath);
+  if (abortSignal.aborted || !folder || folder.isBlacklisted) return;
   const dirs = await getFolderDirs(folderPath);
-  const isSongExtensionSupported = supportedMusicExtensions.includes(path.extname(filename));
+  const isSongExtensionSupported = supportedMusicExtensions.includes(
+    path.extname(filename).toLowerCase()
+  );
 
   if (Array.isArray(dirs)) {
     const songPath = path.normalize(path.join(folderPath, filename));
     // checks whether the songs is newly added or deleted.
-    const isNewlyAddedSong = dirs.some((dir) => dir === filename) && isSongExtensionSupported;
-    const isADeletedSong = await isSongWithPathAvailable(songPath);
+    const isNewlyAddedSong = dirs.some((dir) => dir.name === filename) && isSongExtensionSupported;
+    const exists = await isSongWithPathAvailable(songPath);
+    if (abortSignal.aborted) return;
 
-    if (isNewlyAddedSong) return tryToParseSong(songPath, folder?.id, false, true);
-    if (isADeletedSong) return tryToRemoveSongFromLibrary(folderPath, filename, abortSignal);
+    if (isNewlyAddedSong)
+      return exists ? undefined : tryToParseSong(songPath, folder.id, false, true);
+    if (exists) return tryToRemoveSongFromLibrary(folderPath, filename, abortSignal);
   }
   return undefined;
 };

@@ -20,7 +20,7 @@ const SeekBarContainer = () => {
 
   return (
     <div className="seekbar-and-song-durations-container flex h-1/3 w-full max-w-xl flex-row items-center justify-between text-sm">
-      <div className="current-song-duration w-16 text-center font-light">
+      <div className="current-song-duration w-16 text-center tabular-nums opacity-70">
         {currentSongPosition.minutes}:{currentSongPosition.seconds}
       </div>
       <div className="seek-bar relative flex h-fit w-4/5 items-center rounded-md">
@@ -30,7 +30,7 @@ const SeekBarContainer = () => {
           onSeek={(currentPosition) => setSongPos(currentPosition)}
         />
       </div>
-      <div className="full-song-duration w-16 text-center text-sm font-light">
+      <div className="full-song-duration w-16 text-center text-sm tabular-nums opacity-70">
         {preferences?.showSongRemainingTime ? '-' : ''}
         {songDuration.minutes}:{songDuration.seconds}
       </div>

@@ -171,7 +171,7 @@ function PlaylistInfoPage() {
       }}
     >
       <TitleContainer
-        title={playlistData.name}
+        title={window.api.properties.platform === 'darwin' ? t('common.playlist_one') : playlistData.name}
         className="pr-4"
         buttons={[
           {

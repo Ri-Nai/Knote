@@ -38,11 +38,8 @@ const SeekBarSlider = (props: Props) => {
   const lowResponseSongPositionRef = useRef(0);
 
   const seekBarCssProperties: CSSProperties = {};
-  seekBarCssProperties['--seek-before-width'] = `${
-    (songPos /
-      ((currentSongData.duration || 0) >= songPos ? currentSongData.duration || 0 : songPos)) *
-    100
-  }%`;
+  const total = Math.max(currentSongData.duration || 0, songPos);
+  seekBarCssProperties['--seek-before-width'] = (total ? (songPos / total) * 100 : 0) + '%';
   if (sliderOpacity !== undefined) seekBarCssProperties['--slider-opacity'] = `${sliderOpacity}`;
 
   const handleSongPositionChange = useCallback((e: Event) => {
@@ -92,13 +89,14 @@ const SeekBarSlider = (props: Props) => {
         isMouseDownRef.current = true;
       };
       const handleSeekbarMouseUp = () => {
+        if (!isMouseDownRef.current) return;
         isMouseDownRef.current = false;
         updateSongPosition(seekbarRef.current?.valueAsNumber ?? 0);
       };
-      seekbarRef.current.addEventListener('mousedown', () => handleSeekbarMouseDown());
-      seekbarRef.current.addEventListener('mouseup', () => handleSeekbarMouseUp());
+      seekbarRef.current.addEventListener('mousedown', handleSeekbarMouseDown);
+      window.addEventListener('mouseup', handleSeekbarMouseUp);
       return () => {
-        seekBar?.removeEventListener('mouseup', handleSeekbarMouseUp);
+        window.removeEventListener('mouseup', handleSeekbarMouseUp);
         seekBar?.removeEventListener('mousedown', handleSeekbarMouseDown);
       };
     }
@@ -110,6 +108,7 @@ const SeekBarSlider = (props: Props) => {
   const handleOnChange = (e: ChangeEvent<HTMLInputElement>) => {
     const pos = e.currentTarget.valueAsNumber;
     setSongPos(pos);
+    if (!isMouseDownRef.current) updateSongPosition(pos);
     if (onSeek) onSeek(pos);
   };
 

@@ -1,10 +1,9 @@
-import { useLocation } from '@tanstack/react-router';
+import { SIDEBAR_TOP_BAR_ROUTES } from '@common/sidebarTopBar';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
 import { lazy, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-
-import { SIDEBAR_TOP_BAR_ROUTES } from '@common/sidebarTopBar';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import { useNeteaseSession } from '../../hooks/useNeteaseSession';
@@ -20,12 +19,18 @@ import SidebarTopBarSearch from './SidebarTopBarSearch';
  */
 const SidebarTopBar = () => {
   const { pathname } = useLocation();
-  const config = SIDEBAR_TOP_BAR_ROUTES[pathname];
+  const useMacSearch =
+    window.api.properties.platform === 'darwin' &&
+    !pathname.startsWith('/main-player/netease/search') &&
+    !pathname.startsWith('/main-player/settings');
+  const config =
+    SIDEBAR_TOP_BAR_ROUTES[pathname] ??
+    (useMacSearch ? SIDEBAR_TOP_BAR_ROUTES['/main-player/home'] : undefined);
 
   if (!config) return null;
 
   return (
-    <div className="appear-from-bottom sidebar-top-bar-container z-10 mt-4 flex w-full shrink-0 items-center gap-6 pl-8 pr-8">
+    <div className="appear-from-bottom sidebar-top-bar-container z-10 mt-4 flex w-full shrink-0 items-center gap-6 pr-8 pl-8">
       <SidebarTopBarSearch search={config.search} />
       <NeteaseAccountWidget />
     </div>
@@ -116,19 +121,29 @@ const NeteaseAccountWidget = () => {
           title={profile.nickname}
           onClick={(e) => toggleCard(e.currentTarget)}
         >
-          <img
-            src={profile.avatarUrl}
-            alt={profile.nickname}
-            className="h-9 w-9 rounded-full object-cover"
-            loading="lazy"
-          />
+          {profile.avatarUrl ? (
+            <img
+              src={profile.avatarUrl}
+              alt={profile.nickname}
+              className="h-9 w-9 rounded-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <span aria-hidden className="material-icons-round-outlined text-3xl">
+              account_circle
+            </span>
+          )}
         </button>
       ) : (
         <Button
           label={t('settingsPage.netease.scanQrToLogin')}
           iconName="qr_code_2"
           iconClassName="material-icons-round-outlined"
-          className="mr-0! bg-background-color-2! dark:bg-dark-background-color-2!"
+          className={
+            window.api.properties.platform === 'darwin'
+              ? 'mr-0'
+              : 'bg-background-color-2! dark:bg-dark-background-color-2! mr-0!'
+          }
           clickHandler={openQrLogin}
         />
       )}
@@ -161,7 +176,7 @@ const NeteaseAccountWidget = () => {
                   {profile.nickname}
                 </p>
                 {profile.vipType > 0 && (
-                  <p className="text-xs text-font-color-highlight dark:text-dark-font-color-highlight">
+                  <p className="text-font-color-highlight dark:text-dark-font-color-highlight text-xs">
                     {t('settingsPage.netease.vipAccount')}
                   </p>
                 )}
@@ -183,8 +198,8 @@ const NeteaseAccountWidget = () => {
 };
 
 /**
- * Lazily loaded so the QR prompt bundle is fetched only when login is actually requested,
- * matching the app's lazy-prompt convention (see the route files' lazy ErrorPrompt imports).
+ * Lazily loaded so the QR prompt bundle is fetched only when login is actually requested, matching
+ * the app's lazy-prompt convention (see the route files' lazy ErrorPrompt imports).
  */
 const NeteaseQrLoginPrompt = lazy(() => import('../Netease/NeteaseQrLoginPrompt'));
 

@@ -14,10 +14,10 @@ class PlayerQueue {
     queueBeforeShuffle?: number[],
     metadata?: PlayerQueueMetadata
   ) {
-    this.songIds = songIds;
+    this.songIds = [...songIds];
     this.position = position;
     this.metadata = metadata;
-    this.queueBeforeShuffle = queueBeforeShuffle;
+    this.queueBeforeShuffle = queueBeforeShuffle?.slice();
     this.listeners = new Map();
   }
 
@@ -509,25 +509,23 @@ class PlayerQueue {
       currentPosition: this.position,
       currentSongId: this.currentSongId
     });
-    const positions: number[] = [];
-    const initialQueue = this.songIds.slice(0);
-    const currentSongId = this.songIds.splice(this.position, 1)[0];
-
-    // Fisher-Yates shuffle
-    for (let i = this.songIds.length - 1; i > 0; i -= 1) {
-      const randomIndex = Math.floor(Math.random() * (i + 1));
-      [this.songIds[i], this.songIds[randomIndex]] = [this.songIds[randomIndex], this.songIds[i]];
+    // Shuffle indices, not ids. Two occurrences of the same track have different
+    // identities, including when the second occurrence is the one currently playing.
+    const initialQueue = this.songIds;
+    const order = initialQueue.map((_, index) => index);
+    if (this.position > 0 && this.position < order.length) {
+      [order[0], order[this.position]] = [order[this.position], order[0]];
+    }
+    for (let i = order.length - 1; i > 1; i -= 1) {
+      const j = 1 + Math.floor(Math.random() * i);
+      [order[i], order[j]] = [order[j], order[i]];
     }
 
-    // Place current song at the beginning
-    if (currentSongId) {
-      this.songIds.unshift(currentSongId);
-    }
-
-    // Create position mapping
-    for (let i = 0; i < initialQueue.length; i += 1) {
-      positions.push(this.songIds.indexOf(initialQueue[i]));
-    }
+    const positions = new Array<number>(order.length);
+    this.songIds = order.map((original, shuffled) => {
+      positions[original] = shuffled;
+      return initialQueue[original];
+    });
 
     const oldPosition = this.position;
     this.position = 0;
@@ -562,7 +560,7 @@ class PlayerQueue {
    * @param currentSongId - Optional current song ID to maintain after restore
    */
   restoreFromPositions(positionMapping: number[], currentSongId?: number): void {
-    if (positionMapping.length !== this.songIds.length) {
+    if (!this.validMapping(positionMapping)) {
       return;
     }
 
@@ -577,7 +575,10 @@ class PlayerQueue {
     this.songIds = restoredQueue;
 
     if (currentSongId) {
-      const newPosition = this.songIds.indexOf(currentSongId);
+      const newPosition =
+        currentQueue[oldPosition] === currentSongId
+          ? positionMapping.indexOf(oldPosition)
+          : this.songIds.indexOf(currentSongId);
       this.position = newPosition !== -1 ? newPosition : 0;
     } else {
       this.position = 0;
@@ -604,7 +605,7 @@ class PlayerQueue {
    * @returns True if restored successfully, false if no shuffle history exists
    */
   restoreFromShuffle(currentSongId?: number): boolean {
-    if (!this.queueBeforeShuffle || this.queueBeforeShuffle.length === 0) {
+    if (!this.queueBeforeShuffle || !this.canRestoreFromShuffle()) {
       return false;
     }
 
@@ -618,10 +619,18 @@ class PlayerQueue {
    * @returns True if queue can be restored from shuffle
    */
   canRestoreFromShuffle(): boolean {
+    return this.validMapping(this.queueBeforeShuffle);
+  }
+
+  // Old cached shuffles with duplicate songs may point multiple slots at the
+  // same occurrence. Reject them instead of overwriting songs on restore.
+  private validMapping(mapping?: number[]): boolean {
     return (
-      Array.isArray(this.queueBeforeShuffle) &&
-      this.queueBeforeShuffle.length > 0 &&
-      this.queueBeforeShuffle.length === this.songIds.length
+      Array.isArray(mapping) &&
+      mapping.length > 0 &&
+      mapping.length === this.songIds.length &&
+      mapping.every((index) => Number.isInteger(index) && index >= 0 && index < mapping.length) &&
+      new Set(mapping).size === mapping.length
     );
   }
 
@@ -748,9 +757,9 @@ class PlayerQueue {
     metadata?: PlayerQueueMetadata;
   }): PlayerQueue {
     return new PlayerQueue(
-      json.songIds || [],
+      Array.isArray(json.songIds) ? json.songIds : [],
       json.position || 0,
-      json.queueBeforeShuffle,
+      Array.isArray(json.queueBeforeShuffle) ? json.queueBeforeShuffle : undefined,
       json.metadata
     );
   }

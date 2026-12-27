@@ -972,6 +972,7 @@ declare global {
     | 'SONG_REPARSE_SUCCESS'
     | 'ADDED_SONGS_TO_PLAYLIST'
     | 'ARTWORK_SAVED'
+    | 'RESYNC_INCOMPLETE'
     | 'RESYNC_SUCCESSFUL';
 
   interface MessageToRendererData extends Record<string, unknown> {

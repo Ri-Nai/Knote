@@ -1,0 +1,26 @@
+# Side-by-side Apple Silicon build with its own preferences, no file or URL associations.
+appId: io.github.ri-nai.knote.preview
+productName: Knote Preview
+executableName: Knote Preview
+extraMetadata:
+  name: knote-preview
+  productName: Knote Preview
+electronDist: node_modules/electron/dist
+npmRebuild: false
+files:
+  - out/**
+  - resources/**
+  - '!resources/other/**'
+  - LICENSE.txt
+  - open_source_licenses.txt
+asarUnpack:
+  - resources/**
+  - node_modules/sharp/**/*
+  - node_modules/@img/**/*
+mac:
+  category: public.app-category.music
+  icon: build/icon.icns
+  identity: '-'
+  notarize: false
+  hardenedRuntime: false
+  darkModeSupport: true

@@ -100,6 +100,14 @@ const createWorker = () => {
       });
       pendingAnalyses.delete(requestId);
     }
+    for (const resolve of pendingTests.values()) {
+      resolve({
+        ok: false,
+        latencyMs: 0,
+        errorCode: 'unknown',
+        message: 'The background analysis process stopped unexpectedly.'
+      });
+    }
     pendingTests.clear();
   });
 
@@ -122,6 +130,7 @@ export const analyzeLyricsInWorker = (input: {
   sessionId?: string;
   /** The endpoint is known to reject response_format; the wire request skips the field. */
   skipResponseFormat?: boolean;
+  manualOnly?: boolean;
   /** Seeds the worker's AIMD window from the cross-session concurrency memory. */
   initialConcurrency?: number;
   onLine: (line: LyricsAnalysisLine, source: 'first' | 'repair') => void;
@@ -152,20 +161,26 @@ export const analyzeLyricsInWorker = (input: {
       onFormatRefused: input.onFormatRefused
     });
 
-    getWorker().postMessage({
-      type: 'analyze',
-      requestId,
-      config: input.config,
-      uiLanguage: input.uiLanguage,
-      songTitle: input.songTitle,
-      songArtists: input.songArtists,
-      lines: input.lines,
-      sessionId: input.sessionId,
-      ...(input.skipResponseFormat ? { skipResponseFormat: true } : {}),
-      ...(input.initialConcurrency !== undefined
-        ? { initialConcurrency: input.initialConcurrency }
-        : {})
-    });
+    try {
+      getWorker().postMessage({
+        type: 'analyze',
+        requestId,
+        config: input.config,
+        uiLanguage: input.uiLanguage,
+        songTitle: input.songTitle,
+        songArtists: input.songArtists,
+        lines: input.lines,
+        sessionId: input.sessionId,
+        ...(input.manualOnly ? { manualOnly: true } : {}),
+        ...(input.skipResponseFormat ? { skipResponseFormat: true } : {}),
+        ...(input.initialConcurrency !== undefined
+          ? { initialConcurrency: input.initialConcurrency }
+          : {})
+      });
+    } catch (error) {
+      pendingAnalyses.delete(requestId);
+      reject(error);
+    }
   });
 
 export const testLyricsAnalysisProviderInWorker = (config: LyricsAnalysisProviderConfig) =>
@@ -184,16 +199,16 @@ export const testLyricsAnalysisProviderInWorker = (config: LyricsAnalysisProvide
 
 /**
  * Cancels one in-flight worker analysis. Superseding a session must stop the old run's gateway
- * traffic: with the app-level trigger a new song's prepare fires the moment playback starts,
- * and the old run's remaining in-flight batches would otherwise share the provider's real
- * concurrency with the new run — doubling the load right when the new song needs the window
- * (its batches then slow down or trip 429s, showing the ⚠/partial state).
+ * traffic: with the app-level trigger a new song's prepare fires the moment playback starts, and
+ * the old run's remaining in-flight batches would otherwise share the provider's real concurrency
+ * with the new run — doubling the load right when the new song needs the window (its batches then
+ * slow down or trip 429s, showing the ⚠/partial state).
  *
  * The worker answers an abort silently (its runAnalysis just returns), so the pending entry is
- * settled and removed here instead of waiting for a message that will never come; the worker
- * keeps its own abortControllers cleanup. Late 'line'/'done' messages from batches already in
- * flight find no pending entry and are dropped — the superseded session has already flushed
- * whatever landed before the cut.
+ * settled and removed here instead of waiting for a message that will never come; the worker keeps
+ * its own abortControllers cleanup. Late 'line'/'done' messages from batches already in flight find
+ * no pending entry and are dropped — the superseded session has already flushed whatever landed
+ * before the cut.
  */
 export const cancelLyricsAnalysisRequest = (requestId: string) => {
   const pending = pendingAnalyses.get(requestId);

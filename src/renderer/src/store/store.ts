@@ -10,7 +10,7 @@ import {
   reducer as appReducer
 } from '../other/appReducer';
 import { LOCAL_STORAGE_DEFAULT_TEMPLATE } from '../other/localStorageTemplate';
-import addMissingPropsToAnObject from '../utils/addMissingPropsToAnObject';
+import { restoreStorage } from '../utils/restoreStorage';
 import storage from '../utils/localStorage';
 
 /**
@@ -25,10 +25,10 @@ const readPersistedLocalStorage = (): LocalStorage => {
   try {
     const persistedData = window.localStorage.getItem('localStorage');
     if (persistedData) {
-      return addMissingPropsToAnObject(LOCAL_STORAGE_DEFAULT_TEMPLATE, JSON.parse(persistedData));
+      return restoreStorage(LOCAL_STORAGE_DEFAULT_TEMPLATE, JSON.parse(persistedData));
     }
-  } catch (error) {
-    console.error(error);
+  } catch {
+    console.warn('Could not restore preferences. Checking saved data.');
   }
   return LOCAL_STORAGE_DEFAULT_TEMPLATE;
 };
@@ -74,6 +74,7 @@ export const initializeStore = () => {
     data: storage.getLocalStorage()
   });
 
+  let previous = store.state.localStorage;
   store.subscribe((state) => {
     const currentState = getCurrentStoreState(state as StoreSubscriptionState);
 
@@ -81,7 +82,10 @@ export const initializeStore = () => {
       return;
     }
 
-    storage.setLocalStorage(currentState.localStorage);
+    if (previous !== currentState.localStorage) {
+      storage.setLocalStorage(currentState.localStorage);
+      previous = currentState.localStorage;
+    }
 
     if (window.api.properties.isInDevelopment) {
       console.debug('store state changed:', cloneDeep(currentState));

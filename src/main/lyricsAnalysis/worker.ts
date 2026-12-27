@@ -21,6 +21,7 @@ const runAnalysis = async (
       lines: request.lines,
       sessionId: request.sessionId,
       skipResponseFormat: request.skipResponseFormat,
+      manualOnly: request.manualOnly,
       signal: controller.signal,
       onLine: (line, source) =>
         post({ type: 'line', requestId: request.requestId, line, source }),

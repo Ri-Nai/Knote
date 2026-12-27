@@ -20,16 +20,38 @@ const neteaseLikes = {
   pending: new Set<number>()
 };
 
-/** Ensures the liked-ids cache mirrors the given user's likes; resolves when ready to consult. */
+const listeners = new Set<() => void>();
+export const subscribeToLikes = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const notify = () => listeners.forEach((listener) => listener());
+let generation = 0;
+let loading: { userId: number; promise: Promise<void> } | undefined;
+
 export const ensureNeteaseLikes = async (userId: number): Promise<void> => {
   if (neteaseLikes.ownerId === userId) return;
-
-  const ids = await queryClient.fetchQuery({
-    ...neteaseQuery.likedSongIds(userId),
-    staleTime: Number.POSITIVE_INFINITY
-  });
-  neteaseLikes.likedIds = new Set(ids);
-  neteaseLikes.ownerId = userId;
+  if (loading?.userId === userId) return loading.promise;
+  resetNeteaseLikes();
+  const ticket = generation;
+  const promise = queryClient
+    .fetchQuery({
+      ...neteaseQuery.likedSongIds(userId),
+      staleTime: Number.POSITIVE_INFINITY
+    })
+    .then((ids) => {
+      if (ticket !== generation) return;
+      neteaseLikes.likedIds = new Set(ids);
+      neteaseLikes.ownerId = userId;
+      return notify();
+    })
+    .finally(() => {
+      if (ticket === generation) loading = undefined;
+    });
+  loading = { userId, promise };
+  return promise;
 };
 
 /**
@@ -40,13 +62,17 @@ export const ensureNeteaseLikesForCurrentUser = async (): Promise<boolean> => {
   const profile = await queryClient.fetchQuery(neteaseQuery.session);
   if (!profile?.userId) return false;
   await ensureNeteaseLikes(profile.userId);
-  return true;
+  return neteaseLikes.ownerId === profile.userId;
 };
 
 /** Drops the cache (logout / account switch); the next toggle re-fetches it. */
 export const resetNeteaseLikes = (): void => {
   neteaseLikes.likedIds = new Set();
   neteaseLikes.ownerId = null;
+  generation++;
+  loading = undefined;
+  neteaseLikes.pending.clear();
+  notify();
 };
 
 /** Whether the song (local or NetEase id space) is currently liked, consulting the cache. */
@@ -76,6 +102,7 @@ export const setNeteaseSongLiked = async (songId: number, isLiked: boolean): Pro
   if (neteaseLikes.pending.has(neteaseId)) return isNeteaseSongLiked(songId);
   neteaseLikes.pending.add(neteaseId);
 
+  const ticket = generation;
   const wasLiked = neteaseLikes.likedIds.has(neteaseId);
   if (wasLiked === isLiked) {
     neteaseLikes.pending.delete(neteaseId);
@@ -83,19 +110,26 @@ export const setNeteaseSongLiked = async (songId: number, isLiked: boolean): Pro
   }
   if (isLiked) neteaseLikes.likedIds.add(neteaseId);
   else neteaseLikes.likedIds.delete(neteaseId);
+  notify();
 
   try {
     const ok = await window.api.neteaseControls.likeUnlikeSong(neteaseId, isLiked);
     if (!ok) throw new Error(`NetEase rejected the like update for ${neteaseId}.`);
 
+    if (ticket !== generation) return isLiked;
+    queryClient.setQueryData(neteaseQuery.likedSongIds(userId).queryKey, [
+      ...neteaseLikes.likedIds
+    ]);
     // Refresh the liked-songs page if it is open; the ids cache itself was updated above.
     queryClient.invalidateQueries({ queryKey: neteaseQuery.likedSongs(userId).queryKey });
     neteaseLikes.pending.delete(neteaseId);
     return isLiked;
   } catch (err) {
+    if (ticket !== generation) throw err;
     if (wasLiked) neteaseLikes.likedIds.add(neteaseId);
     else neteaseLikes.likedIds.delete(neteaseId);
     neteaseLikes.pending.delete(neteaseId);
+    notify();
     throw err;
   }
 };

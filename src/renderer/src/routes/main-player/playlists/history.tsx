@@ -1,4 +1,5 @@
 import { SpecialPlaylists } from '@common/playlists.enum';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import PlaylistInfoAndImgContainer from '@renderer/components/PlaylistsInfoPage/PlaylistInfoAndImgContainer';
 import Song from '@renderer/components/SongsPage/Song';
@@ -150,6 +151,17 @@ function HistoryPlaylistInfoPage() {
       ),
     [createQueue, historySongs]
   );
+
+  if (window.api.properties.platform === 'darwin' && !historySongs.length) {
+    return (
+      <LibraryEmptyState
+        title={t('sideBar.recent')}
+        icon="recent"
+        message={t('playlistsPage.recentEmpty')}
+        hint={t('playlistsPage.recentHint')}
+      />
+    );
+  }
 
   return (
     <MainContainer

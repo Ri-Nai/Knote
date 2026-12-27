@@ -11,6 +11,7 @@ import historyPlaylistCoverImage from '../../renderer/src/assets/images/webp/his
 import playlistCoverImage from '../../renderer/src/assets/images/webp/playlist_cover_default.webp?asset';
 import songCoverImage from '../../renderer/src/assets/images/webp/song_cover_default.webp?asset';
 import { DEFAULT_ARTWORK_SAVE_LOCATION, DEFAULT_FILE_URL } from '../filesystem';
+import { localMediaUrl } from '../utils/mediaRequest';
 
 let timestamps = {
   songs: Date.now(),
@@ -39,11 +40,7 @@ export const resetArtworkCache = (type: keyof typeof timestamps | 'all') => {
 export const resolveSongFilePath = (songPath: string, resetCache = true, sendRealPath = false) => {
   if (resetCache) resetArtworkCache('songs');
 
-  const FILE_URL = sendRealPath ? '' : DEFAULT_FILE_URL;
-  const timestampStr = sendRealPath ? '' : `?ts=${timestamps.songs}`;
-
-  const resolvedFilePath = joinPath(FILE_URL, songPath) + timestampStr;
-  return resolvedFilePath;
+  return sendRealPath ? songPath : localMediaUrl(songPath) + '?ts=' + timestamps.songs;
 };
 
 export const getSongArtworkPath = (
@@ -361,15 +358,17 @@ export const removeDefaultAppProtocolFromFilePath = (
   filePath: string,
   currentPlatform: NodeJS.Platform = platform
 ) => {
-  const strippedPath = filePath.replaceAll(
-    /knote:[/\\]{1,2}localfiles[/\\]{1,2}|\?[\w+=\w+&?]+$/gm,
-    ''
-  );
-
-  if (currentPlatform === 'linux' || currentPlatform === 'darwin') return `/${strippedPath}`;
-  return strippedPath;
+  if (!/^knote:[/\\]{1,2}localfiles[/\\]/i.test(filePath)) return filePath;
+  const raw = filePath.replace(/^knote:[/\\]{1,2}localfiles[/\\]{1,2}/i, '').split('?')[0];
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // Older artwork URLs contained literal percent signs.
+  }
+  return currentPlatform === 'win32' ? decoded : '/' + decoded;
 };
 
 export const addDefaultAppProtocolToFilePath = (filePath: string) => {
-  return joinPath('knote://localfiles/', filePath);
+  return filePath.startsWith('knote:') ? filePath : localMediaUrl(filePath);
 };

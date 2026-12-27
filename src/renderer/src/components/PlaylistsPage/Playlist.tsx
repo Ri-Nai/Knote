@@ -1,3 +1,4 @@
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
 import { SpecialPlaylists } from '@common/playlists.enum';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
@@ -28,10 +29,9 @@ export const Playlist = (props: PlaylistProp) => {
   );
   const preferences = useStore(store, (state) => state.localStorage.preferences);
   const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const { addToEnd } = useQueueOperations();
 
   const {
-    updateQueueData,
     updateContextMenuData,
     changePromptMenuData,
     createQueue,
@@ -125,7 +125,7 @@ export const Playlist = (props: PlaylistProp) => {
     const { multipleSelections: playlistIds } = multipleSelectionsData;
     window.api.playlistsData
       .getPlaylistData(playlistIds)
-      .then((playlists) => {
+      .then(({ data: playlists }) => {
         if (Array.isArray(playlists) && playlists.length > 0) {
           const playlistSongIds = playlists.map((playlist) => playlist.songs).flat();
 
@@ -141,10 +141,7 @@ export const Playlist = (props: PlaylistProp) => {
       })
       .then((songs) => {
         if (Array.isArray(songs)) {
-          queue.songIds.push(
-            ...songs.filter((song) => !song.isBlacklisted).map((song) => song.songId)
-          );
-          updateQueueData(undefined, queue.songIds);
+          addToEnd(songs.filter((song) => !song.isBlacklisted).map((song) => song.songId));
           addNewNotifications([
             {
               id: 'newSongsToQueue',
@@ -158,7 +155,7 @@ export const Playlist = (props: PlaylistProp) => {
         return undefined;
       })
       .catch((err) => console.error(err));
-  }, [addNewNotifications, multipleSelectionsData, queue.songIds, t, updateQueueData]);
+  }, [addNewNotifications, multipleSelectionsData, t, addToEnd]);
 
   const contextMenus: ContextMenuItem[] = useMemo(() => {
     const { multipleSelections: playlistIds } = multipleSelectionsData;
@@ -194,8 +191,7 @@ export const Playlist = (props: PlaylistProp) => {
         handlerFunction: () => {
           if (isMultipleSelectionsEnabled) addToQueueForMultipleSelections();
           else {
-            queue.songIds.push(...props.songs);
-            updateQueueData(undefined, queue.songIds);
+            addToEnd(props.songs);
             addNewNotifications([
               {
                 id: 'newSongsToQueue',
@@ -330,11 +326,10 @@ export const Playlist = (props: PlaylistProp) => {
     playAllSongs,
     playAllSongsForMultipleSelections,
     props,
-    queue.songIds,
     t,
     toggleMultipleSelections,
     updateMultipleSelections,
-    updateQueueData
+    addToEnd
   ]);
 
   const contextMenuItemData = useMemo(

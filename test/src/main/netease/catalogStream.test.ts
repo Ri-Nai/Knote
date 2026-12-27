@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getNeteaseStream } from '../../../../src/main/netease/catalog';
+import { getNeteasePlaylist, getNeteaseStream } from '../../../../src/main/netease/catalog';
 import { NeteaseApiError, callNeteaseForBody } from '../../../../src/main/netease/client';
 
 vi.mock('../../../../src/main/netease/client', async (importOriginal) => {
@@ -90,4 +90,19 @@ describe('getNeteaseStream', () => {
 
     await expect(getNeteaseStream(5, 'standard')).rejects.toBeInstanceOf(NeteaseApiError);
   });
+});
+
+test('playlist preserves track order, repetitions and supplemental tracks when details arrive out of order', async () => {
+  vi.mocked(callNeteaseForBody)
+    .mockResolvedValueOnce({
+      playlist: {
+        id: 1,
+        tracks: [{ id: 6 }, { id: 4 }, { id: 9 }],
+        trackIds: [4, 5, 6, 4, 7].map(id => ({ id }))
+      }
+    })
+    .mockResolvedValueOnce({ songs: [{ id: 7 }, { id: 5 }] });
+  const { songs } = await getNeteasePlaylist('1');
+  expect(songs.map(song => song.neteaseSongId)).toEqual([4, 5, 6, 4, 7, 9]);
+  expect(callNeteaseForBody).toHaveBeenLastCalledWith('song_detail', { ids: '5,7' });
 });

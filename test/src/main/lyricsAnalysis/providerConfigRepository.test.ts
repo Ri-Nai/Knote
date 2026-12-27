@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // `test/setup.ts` is not applied to this file, so the temp dir is the only shared state. Unique per
@@ -39,6 +40,53 @@ describe('providerConfigRepository', () => {
 
   afterEach(async () => {
     await fs.rm(userDataDir, { recursive: true, force: true });
+  });
+
+  const input = { baseURL: 'https://one.example/v1', modelId: 'model-a', apiKey: 'dummy' };
+
+  test('serializes concurrent saves without losing a profile', async () => {
+    await Promise.all([
+      repository.saveStoredProviderProfile(input),
+      repository.saveStoredProviderProfile({ ...input, name: 'second' })
+    ]);
+    const state = await repository.getStoredProviderProfiles();
+    expect(state.profiles.map((profile) => profile.name)).toEqual(['one.example', 'second']);
+  });
+
+  test('requires an explicit credential when editing the endpoint and rejects stale edits', async () => {
+    const { activeProfileId: id } = await repository.saveStoredProviderProfile(input);
+    const changed = { id, baseURL: 'https://two.example/v1', modelId: 'model-a' };
+    await expect(repository.saveStoredProviderProfile(changed)).rejects.toThrow('new key');
+    expect((await repository.getStoredProviderConfig()).baseURL).toBe(input.baseURL);
+    await repository.saveStoredProviderProfile({ ...changed, apiKey: 'replacement' });
+    expect((await repository.getStoredProviderConfig()).apiKey).toBe('replacement');
+    await repository.deleteProviderProfile(id!);
+    await expect(repository.saveStoredProviderProfile(changed)).rejects.toThrow('no longer exists');
+  });
+
+  test('rejects insecure storage instead of falling back to plaintext', async () => {
+    const { safeStorage } = await import('electron');
+    const unavailable = vi.spyOn(safeStorage, 'isEncryptionAvailable').mockReturnValue(false);
+    try {
+      await expect(repository.saveStoredProviderProfile(input)).rejects.toThrow('SECURE_STORAGE');
+      await expect(fs.access(profilesFile())).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      unavailable.mockRestore();
+    }
+  });
+
+  test('replacing a legacy plaintext key removes it from the current profile file', async () => {
+    await fs.writeFile(legacyFile(), JSON.stringify({ ...input, apiKeyPlain: 'old-value' }));
+    const { activeProfileId: id } = await repository.getStoredProviderProfiles();
+    await repository.saveStoredProviderProfile({ ...input, id });
+    expect(await fs.readFile(profilesFile(), 'utf8')).not.toContain('old-value');
+    expect((await repository.getStoredProviderConfig()).apiKey).toBe(input.apiKey);
+  });
+
+  test('damaged profiles cannot be overwritten by an empty fallback', async () => {
+    await fs.writeFile(profilesFile(), '{');
+    await expect(repository.saveStoredProviderProfile(input)).rejects.toThrow('configuration');
+    expect(await fs.readFile(profilesFile(), 'utf8')).toBe('{');
   });
 
   test('saves profiles, marks new ones active, and never exposes the key in the list', async () => {
@@ -109,7 +157,11 @@ describe('providerConfigRepository', () => {
     await repository.setActiveProviderProfile(firstId);
 
     const stored = await repository.getStoredProviderConfig();
-    expect(stored).toMatchObject({ baseURL: 'https://a.example/v1', modelId: 'model-a', apiKey: 'key-a' });
+    expect(stored).toMatchObject({
+      baseURL: 'https://a.example/v1',
+      modelId: 'model-a',
+      apiKey: 'key-a'
+    });
   });
 
   test('deleting the active profile falls back to the first remaining one', async () => {

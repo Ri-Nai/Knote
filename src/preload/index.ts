@@ -14,6 +14,7 @@ const properties = {
 const windowControls = {
   minimizeApp: (): void => ipcRenderer.send('app/minimize'),
   toggleMaximizeApp: (): void => ipcRenderer.send('app/toggleMaximize'),
+  exitFullScreenApp: (): void => ipcRenderer.send('app/exitFullScreen'),
   toggleFullScreenApp: (): void => ipcRenderer.send('app/toggleFullScreen'),
   isFullScreenApp: (): Promise<boolean> => ipcRenderer.invoke('app/isFullScreen'),
   closeApp: (): void => ipcRenderer.send('app/close'),
@@ -104,7 +105,7 @@ const audioLibraryControls = {
     dataUpdateType: number
   ): Promise<void> =>
     ipcRenderer.invoke('app/updateSongListeningData', songId, dataType, dataUpdateType),
-  resyncSongsLibrary: (): Promise<true> => ipcRenderer.invoke('app/resyncSongsLibrary'),
+  resyncSongsLibrary: (): Promise<boolean> => ipcRenderer.invoke('app/resyncSongsLibrary'),
 
   getBlacklistData: (): Promise<Blacklist> => ipcRenderer.invoke('app/getBlacklistData'),
   blacklistSongs: (songIds: number[]): Promise<void> =>
@@ -210,6 +211,8 @@ const search = {
 
 // $ LYRICS ANALYSIS (LLM)
 const lyricsAnalysis = {
+  manual: (request: LyricsAnalysisRequest, resume: boolean): Promise<LyricsAnalysisSnapshot | undefined> =>
+    ipcRenderer.invoke('app/lyricsAnalysis/manual', request, resume),
   prepareSession: (request: LyricsAnalysisRequest): Promise<LyricsAnalysisSnapshot> =>
     ipcRenderer.invoke('app/lyricsAnalysis/prepareSession', request),
   getSession: (): Promise<LyricsAnalysisSnapshot | undefined> =>

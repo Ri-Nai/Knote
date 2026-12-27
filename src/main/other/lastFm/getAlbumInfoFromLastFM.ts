@@ -128,7 +128,7 @@ const getAlbumInfoFromLastFM = async (albumId: number): Promise<LastFMAlbumInfo 
     const { title, artists = [] } = selectedAlbum;
     const artistsStr = artists?.map((artist) => artist.name).join(', ') || '';
 
-    const url = new URL('http://ws.audioscrobbler.com/2.0/');
+    const url = new URL('https://ws.audioscrobbler.com/2.0/');
     url.searchParams.set('method', 'album.getInfo');
     url.searchParams.set('api_key', LAST_FM_API_KEY);
     url.searchParams.set('album', title);

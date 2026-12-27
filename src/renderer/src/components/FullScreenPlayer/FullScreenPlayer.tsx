@@ -1,12 +1,13 @@
 import { store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LyricsAnalysisLine, LyricsAnalysisToken } from '../../../../common/lyricsAnalysis';
 
+import type { LyricsAnalysisLine, LyricsAnalysisToken } from '../../../../common/lyricsAnalysis';
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import useMouseActiveState from '../../hooks/useMouseActiveState';
 import Img from '../Img';
 import SeekBarSlider from '../SeekBarSlider';
+import SeekBarContainer from '../SongsControlsContainer/SeekBarContainer';
 import TitleBar from '../TitleBar/TitleBar';
 import LyricsAnalysisPanel from './analysis/LyricsAnalysisPanel';
 import LyricsContainer from './containers/LyricsContainer';
@@ -20,9 +21,17 @@ const FullScreenPlayer = () => {
   const currentSongData = useStore(store, (state) => state.currentSongData);
   const preferences = useStore(store, (state) => state.localStorage.preferences);
 
+  const mac = window.api.properties.platform === 'darwin';
   const [isLyricsAvailable, setIsLyricsAvailable] = useState(false);
   const [songPos, setSongPos] = useState(0);
-  const [isAnalysisView, setIsAnalysisView] = useState(true);
+  const [isAnalysisView, setIsAnalysisView] = useState(!mac);
+  useEffect(() => {
+    if (mac) {
+      setIsAnalysisView(false);
+      setSelectedToken(undefined);
+      setIsAnalysisPanelOpen(false);
+    }
+  }, [mac, currentSongData.path]);
   // The word panel is closed by default; the title-bar menu button toggles it, and clicking a
   // token opens it too. It stays mounted only while open, so the default lyrics layout is
   // untouched.
@@ -39,23 +48,23 @@ const FullScreenPlayer = () => {
     idleOnMouseOut: true
   });
 
-  // The seek bar and the control buttons hide with the cursor and only come back while the cursor
+  // Outside macOS the seek bar and buttons hide with the cursor and reappear as it
   // hovers the bottom quarter of the player, so wandering over the lyrics never pops the chrome.
   const [isCursorNearBottom, setIsCursorNearBottom] = useState(false);
   useEffect(() => {
+    if (mac) return;
     const NEAR_BOTTOM_RATIO = 0.75;
     const onPointerMove = (event: PointerEvent) =>
       setIsCursorNearBottom(event.clientY >= window.innerHeight * NEAR_BOTTOM_RATIO);
     window.addEventListener('pointermove', onPointerMove);
     return () => window.removeEventListener('pointermove', onPointerMove);
-  }, []);
+  }, [mac]);
   useEffect(() => {
     if (!isMouseActive) setIsCursorNearBottom(false);
   }, [isMouseActive]);
 
-  // The chrome (controls + seek bar) shows only while the cursor is active AND in the bottom
-  // quarter; paused playback always keeps it up regardless of cursor position.
-  const isChromeVisible = isCursorNearBottom || !isCurrentSongPlaying;
+  // The Mac transport lives under the artwork and stays visible.
+  const isChromeVisible = mac || isCursorNearBottom || !isCurrentSongPlaying;
 
   useEffect(() => {
     if (preferences.allowToPreventScreenSleeping && !preferences.removeAnimationsOnBatteryPower)
@@ -97,6 +106,14 @@ const FullScreenPlayer = () => {
     return currentSongData.artworkPath;
   }, [currentSongData?.artists, currentSongData?.artworkPath]);
 
+  const transport = (
+    <SongControlContainer
+      isLyricsAvailable={isLyricsAvailable}
+      isChromeVisible={isChromeVisible}
+      isAnalysisView={isAnalysisView}
+      setIsAnalysisView={setIsAnalysisView}
+    />
+  );
   return (
     <div
       className={`full-screen-player dark bg-dark-background-color-1! relative ${!isCurrentSongPlaying && 'paused'} ${
@@ -109,7 +126,7 @@ const FullScreenPlayer = () => {
           fallbackSrc={DefaultSongCover}
           loading="eager"
           alt="Song Cover"
-          className={`h-full w-full object-cover shadow-lg blur-none brightness-[.25]! transition-[filter] delay-100 duration-200 ease-in-out blur-[2rem]!`}
+          className={`h-full w-full object-cover shadow-lg blur-[2rem]! blur-none brightness-[.25]! transition-[filter] delay-100 duration-200 ease-in-out`}
         />
         {/* <div className="absolute inset-0 h-full w-full bg-linear-to-r from-black/50 to-black/5"></div> */}
       </div>
@@ -122,6 +139,8 @@ const FullScreenPlayer = () => {
         ref={fullScreenPlayerContainerRef}
       >
         <div
+          data-panel={isAnalysisPanelOpen}
+          data-lyrics={isLyricsAvailable}
           className={`full-screen-player-main-container absolute inset-0 w-full max-w-full! overflow-hidden ${
             isAnalysisPanelOpen
               ? // The panel caps at 30rem on large windows, but follows a third of the player
@@ -135,14 +154,21 @@ const FullScreenPlayer = () => {
                 'grid grid-cols-[clamp(16rem,38%,32rem)_minmax(0,1fr)]'
           }`}
         >
-          {/* With the panel open the song info floats over the top third of the lyrics column only,
-              so the lyrics keep their original position and the panel never gets blurred over.
-              Panel open but no token selected renders the identical layout — only the panel texts
-              fall back to a hint. */}
-          {!isAnalysisPanelOpen && <SongInfoContainer songPos={songPos} />}
+          {/* Keep the Mac seek bar mounted as the panel opens. CSS docks it below the lyrics. */}
+          {mac ? (
+            <div className="mac-deck">
+              <SongInfoContainer songPos={0} />
+              <SeekBarContainer />
+              {transport}
+            </div>
+          ) : (
+            !isAnalysisPanelOpen && <SongInfoContainer songPos={songPos} />
+          )}
 
           <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
             <LyricsContainer
+              key={currentSongData.path}
+              setIsAnalysisView={setIsAnalysisView}
               setIsLyricsAvailable={setIsLyricsAvailable}
               selectedToken={selectedToken}
               isPanelOpen={isAnalysisPanelOpen}
@@ -150,29 +176,25 @@ const FullScreenPlayer = () => {
               onTokenClick={handleTokenClick}
             />
 
-            {isAnalysisPanelOpen && (
-              <SongInfoContainer songPos={songPos} isOverlay />
-            )}
+            {!mac && isAnalysisPanelOpen && <SongInfoContainer songPos={songPos} isOverlay />}
           </div>
 
           {isAnalysisPanelOpen && (
             <LyricsAnalysisPanel token={selectedToken?.token} line={selectedToken?.line} />
           )}
-
         </div>
-        <SongControlContainer
-          isLyricsAvailable={isLyricsAvailable}
-          isChromeVisible={isChromeVisible}
-          isAnalysisView={isAnalysisView}
-          setIsAnalysisView={setIsAnalysisView}
-        />
-        <SeekBarSlider
-          name="full-screen-player-seek-slider"
-          id="fullScreenPlayerSeekSlider"
-          sliderOpacity={0.25}
-          onSeek={(currentPosition) => setSongPos(currentPosition)}
-          className={`full-screen-player-seek-slider bg-background-color-3/25 before:bg-background-color-3 absolute h-fit w-full appearance-none outline-hidden outline-offset-1 transition-[width,height,transform] delay-200 ease-in-out group-hover/fullScreenPlayer:-translate-y-8 group-hover/fullScreenPlayer:scale-x-95 before:absolute before:top-1/2 before:left-0 before:h-1 before:w-[var(--seek-before-width)] before:max-w-full before:-translate-y-1/2 before:cursor-pointer before:rounded-3xl before:backdrop-blur-lg before:transition-[width,height,transform] before:delay-200 before:ease-in-out before:content-[''] hover:before:h-3 focus-visible:outline! ${!isCurrentSongPlaying && '-translate-y-8! scale-x-95!'}`}
-        />
+        {!mac && (
+          <>
+            {transport}
+            <SeekBarSlider
+              name="full-screen-player-seek-slider"
+              id="fullScreenPlayerSeekSlider"
+              sliderOpacity={0.25}
+              onSeek={(currentPosition) => setSongPos(currentPosition)}
+              className={`full-screen-player-seek-slider bg-background-color-3/25 before:bg-background-color-3 absolute h-fit w-full appearance-none outline-hidden outline-offset-1 transition-[width,height,transform] delay-200 ease-in-out group-hover/fullScreenPlayer:-translate-y-8 group-hover/fullScreenPlayer:scale-x-95 before:absolute before:top-1/2 before:left-0 before:h-1 before:w-[var(--seek-before-width)] before:max-w-full before:-translate-y-1/2 before:cursor-pointer before:rounded-3xl before:backdrop-blur-lg before:transition-[width,height,transform] before:delay-200 before:ease-in-out before:content-[''] hover:before:h-3 focus-visible:outline! ${!isCurrentSongPlaying && '-translate-y-8! scale-x-95!'}`}
+            />
+          </>
+        )}
       </div>
     </div>
   );

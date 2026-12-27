@@ -1,31 +1,19 @@
-import path from 'path';
+import { getFolderFromPath } from '@main/db/queries/folders';
 
-import { getAllFolders } from '@main/db/queries/folders';
-
-import removeMusicFolder from '../core/removeMusicFolder';
-import logger from '../logger';
 import { dirExistsSync } from '../utils/dirExists';
+import { addWatcherToFolder } from './addWatchersToFolders';
+import checkFolderForUnknownModifications from './checkFolderForUnknownContentModifications';
+import { closeAbortController } from './controlAbortControllers';
 
-const checkForFolderModifications = async (folderName: string) => {
-  const musicFolders = await getAllFolders();
+// A disappearance can be temporary (e.g. an unmounted volume). Only the explicit
+// "Remove folder" action may delete the folder and its entire collection.
+const checkForFolderModifications = async (folderPath: string) => {
+  const folder = await getFolderFromPath(folderPath);
+  if (!folder) return;
+  if (!dirExistsSync(folderPath)) return closeAbortController(folderPath);
 
-  const musicFolderPaths = musicFolders.map((folder) => folder.path);
-  const foldersWithDeletedFolderName = musicFolderPaths.filter(
-    (dir) => path.basename(dir) === path.basename(folderName)
-  );
-
-  if (foldersWithDeletedFolderName.length > 0) {
-    for (let i = 0; i < foldersWithDeletedFolderName.length; i += 1) {
-      try {
-        const folderPath = foldersWithDeletedFolderName[i];
-        const folderExists = dirExistsSync(folderPath);
-
-        if (!folderExists) removeMusicFolder(folderPath);
-      } catch (error) {
-        logger.error('Failed to check for folder modifications.', { error, folderName });
-      }
-    }
-  }
+  await addWatcherToFolder(folder);
+  await checkFolderForUnknownModifications(folderPath);
 };
 
 export default checkForFolderModifications;

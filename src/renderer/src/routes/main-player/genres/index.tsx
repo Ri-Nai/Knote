@@ -4,6 +4,7 @@ import Dropdown from '@renderer/components/Dropdown';
 import Genre from '@renderer/components/GenresPage/Genre';
 import { genreSortOptions } from '@renderer/components/GenresPage/genreOptions';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -82,6 +83,10 @@ function GenresPage() {
   );
 
   const selectAllHandler = useSelectAllHandler(genresData as Genre[], 'genre', 'genreId');
+
+  if (window.api.properties.platform === 'darwin' && !genresData?.length) {
+    return <LibraryEmptyState title={t('common.genre_other')} icon="track_changes" />;
+  }
 
   return (
     <MainContainer
@@ -167,7 +172,7 @@ function GenresPage() {
             />
           )}
         </div>
-        {genresData === null && (
+        {!genresData?.length && (
           <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
             <Img src={NoSongsImage} alt="No songs available." className="mb-8 w-60" />
             <span>{t('genresPage.empty')}</span>

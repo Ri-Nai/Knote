@@ -20,6 +20,7 @@ type Props = {
 const SongControlContainer = (props: Props) => {
   const currentSongData = useStore(store, (state) => state.currentSongData);
   const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
+  const isShuffling = useStore(store, (state) => state.player.isShuffling);
   const isMuted = useStore(store, (state) => state.player.volume.isMuted);
   const volume = useStore(store, (state) => state.player.volume.value);
 
@@ -32,7 +33,8 @@ const SongControlContainer = (props: Props) => {
     handleSkipBackwardClick,
     handleSkipForwardClick,
     toggleSongPlayback,
-    toggleMutedState
+    toggleMutedState,
+    toggleQueueShuffle
   } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -52,19 +54,23 @@ const SongControlContainer = (props: Props) => {
       } ${!isCurrentSongPlaying && 'visible! opacity-100!'}`}
     >
       <div className="song-controls-container flex h-fit items-center">
-        <Button
-          className="favorite-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white dark:after:bg-dark-font-color-highlight h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] focus-visible:outline!"
-          iconClassName={`text-2xl! ${
-            currentSongData.isAFavorite
-              ? 'material-icons-round text-font-color-highlight! dark:text-dark-font-color-highlight!'
-              : 'material-icons-round-outlined'
-          }`}
-          isDisabled={!isLikeSupported}
-          tooltipLabel={isLikeSupported ? t('player.likeDislike') : t('player.likeDislikeDisabled')}
-          clickHandler={() => isLikeSupported && toggleIsFavorite(!currentSongData.isAFavorite)}
-          iconName="favorite"
-          removeFocusOnClick
-        />
+        {window.api.properties.platform !== 'darwin' && (
+          <Button
+            className="favorite-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white dark:after:bg-dark-font-color-highlight h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] focus-visible:outline!"
+            iconClassName={`text-2xl! ${
+              currentSongData.isAFavorite
+                ? 'material-icons-round text-font-color-highlight! dark:text-dark-font-color-highlight!'
+                : 'material-icons-round-outlined'
+            }`}
+            isDisabled={!isLikeSupported}
+            tooltipLabel={
+              isLikeSupported ? t('player.likeDislike') : t('player.likeDislikeDisabled')
+            }
+            clickHandler={() => isLikeSupported && toggleIsFavorite(!currentSongData.isAFavorite)}
+            iconName="favorite"
+            removeFocusOnClick
+          />
+        )}
         <Button
           className="skip-backward-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white h-fit cursor-pointer border-0! p-2! outline-offset-1 backdrop-blur-lg! transition-[background] focus-visible:outline!"
           tooltipLabel={t('player.prevSong')}
@@ -91,16 +97,31 @@ const SongControlContainer = (props: Props) => {
           iconName="skip_next"
           removeFocusOnClick
         />
-        <Button
-          className={`lyrics-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] after:absolute after:h-1 focus-visible:outline! ${
-            isAnalysisView && TOGGLE_ACTIVE_BAR
-          }`}
-          iconClassName="text-2xl!"
-          clickHandler={() => setIsAnalysisView((prevState) => !prevState)}
-          iconName="segment"
-          tooltipLabel={t('player.toggleLyricsAnalysis')}
-          removeFocusOnClick
-        />
+        {window.api.properties.platform === 'darwin' ? (
+          <button
+            type="button"
+            className="button lyrics-btn mac-shuffle"
+            aria-pressed={isShuffling}
+            title={t('player.shuffle')}
+            aria-label={t('player.shuffle')}
+            onClick={() => toggleQueueShuffle()}
+          >
+            <span className="material-icons-round" aria-hidden>
+              shuffle
+            </span>
+          </button>
+        ) : (
+          <Button
+            className={`lyrics-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] after:absolute after:h-1 focus-visible:outline! ${
+              isAnalysisView && TOGGLE_ACTIVE_BAR
+            }`}
+            iconClassName="text-2xl!"
+            clickHandler={() => setIsAnalysisView((prevState) => !prevState)}
+            iconName="segment"
+            tooltipLabel={t('player.toggleLyricsAnalysis')}
+            removeFocusOnClick
+          />
+        )}
         <div className="volume-controls-container relative inline-flex items-center">
           <Button
             className={`volume-btn bg-background-color-3/15! text-font-color-white hover:bg-background-color-3/30! dark:text-font-color-white h-fit cursor-pointer border-0! p-3! outline-offset-1 backdrop-blur-lg! transition-[background] after:absolute after:h-1 focus-visible:outline! ${

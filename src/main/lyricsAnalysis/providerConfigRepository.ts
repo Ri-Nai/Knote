@@ -1,9 +1,12 @@
 import crypto from 'crypto';
-import { app, safeStorage } from 'electron';
 import path from 'path';
 
+import { app, safeStorage } from 'electron';
+
 import type { LyricsAnalysisProviderProfileInput } from '../../common/lyricsAnalysis';
+import { normalizeLyricsProviderURL } from '../../common/lyricsProviderURL';
 import logger from '../logger';
+import { encryptSecret } from '../utils/encryptSecret';
 import { readJsonFileOrNull, writeJsonFileAtomic } from './fsJson';
 
 const CONFIG_FILE_NAME = 'lyrics-analysis-providers.json';
@@ -13,9 +16,9 @@ interface StoredProfileFile {
   name: string;
   baseURL: string;
   modelId: string;
-  /** base64 of `safeStorage.encryptString(apiKey)` when OS encryption is available. */
+  /** Base64 of `safeStorage.encryptString(apiKey)` when OS encryption is available. */
   apiKeyEncrypted?: string;
-  /** Only used when OS encryption is unavailable (e.g. minimal Linux environments). */
+  /** Read-only compatibility with profiles saved without OS encryption. */
   apiKeyPlain?: string;
 }
 
@@ -49,22 +52,9 @@ export const getLyricsAnalysisConfigPath = () =>
 const getLegacyConfigPath = () =>
   path.join(app.getPath('userData'), 'lyrics-analysis-provider.json');
 
-const encryptApiKey = (
-  apiKey: string
-): Pick<StoredProfileFile, 'apiKeyEncrypted' | 'apiKeyPlain'> => {
-  if (apiKey.length === 0) return {};
-
-  try {
-    if (safeStorage.isEncryptionAvailable()) {
-      return { apiKeyEncrypted: safeStorage.encryptString(apiKey).toString('base64') };
-    }
-  } catch (error) {
-    logger.warn('Failed to encrypt the lyrics analysis API key; falling back to plain storage.', {
-      error
-    });
-  }
-
-  return { apiKeyPlain: apiKey };
+const encryptApiKey = (apiKey: string): Pick<StoredProfileFile, 'apiKeyEncrypted'> => {
+  if (!apiKey) return {};
+  return { apiKeyEncrypted: encryptSecret(apiKey) };
 };
 
 const decryptApiKey = (stored: Pick<StoredProfileFile, 'apiKeyEncrypted' | 'apiKeyPlain'>) => {
@@ -81,12 +71,12 @@ const decryptApiKey = (stored: Pick<StoredProfileFile, 'apiKeyEncrypted' | 'apiK
 };
 
 const readJsonFile = async <T>(filePath: string): Promise<T | undefined> => {
-  // ENOENT — the normal first-run case — already reads as undefined without noise inside
-  // readJsonFileOrNull; only unexpected failures are logged.
-  const parsed = await readJsonFileOrNull<T>(filePath, (error) =>
-    logger.warn('Failed to read the lyrics analysis provider config.', { error, filePath })
-  );
-  return parsed && typeof parsed === 'object' ? parsed : undefined;
+  // Only ENOENT means first run. Never overwrite an unreadable config with a blank one.
+  const parsed = await readJsonFileOrNull<T>(filePath, () => {
+    throw new Error('Cannot read provider configuration.');
+  });
+  if (parsed === undefined || (parsed && typeof parsed === 'object')) return parsed;
+  throw new Error('Invalid provider configuration.');
 };
 
 const writeState = async (state: StoredProfilesFile) => {
@@ -111,7 +101,7 @@ const maskApiKey = (apiKey?: string) => {
   const trimmed = apiKey?.trim();
   if (!trimmed) return undefined;
   // Enough of the tail to tell two keys apart, never enough to reuse one.
-  return `••••${trimmed.slice(-4)}`;
+  return trimmed.length <= 4 ? '••••' : `••••${trimmed.slice(-4)}`;
 };
 
 const isStoredProfile = (value: unknown): value is StoredProfileFile => {
@@ -153,17 +143,32 @@ const migrateLegacyConfig = async (): Promise<StoredProfilesFile | undefined> =>
   return state;
 };
 
+// Concurrent settings and player reads can both observe a first-run legacy file.
+// Share migration so only one set of IDs ever becomes visible to callers.
+let migration: Promise<StoredProfilesFile | undefined> | undefined;
+
 const readState = async (): Promise<StoredProfilesFile> => {
   const stored = await readJsonFile<Partial<StoredProfilesFile>>(getLyricsAnalysisConfigPath());
 
-  if (!stored) return (await migrateLegacyConfig()) ?? createEmptyState();
+  if (!stored) {
+    migration ??= migrateLegacyConfig().finally(() => {
+      migration = undefined;
+    });
+    const legacy = await migration;
+    return legacy ? structuredClone(legacy) : createEmptyState();
+  }
 
-  if (!Array.isArray(stored.profiles)) return createEmptyState();
+  if (!Array.isArray(stored.profiles) || !stored.profiles.every(isStoredProfile)) {
+    throw new Error('Invalid provider configuration.');
+  }
 
-  const profiles = stored.profiles.filter(isStoredProfile).map((profile) => ({
+  const profiles = stored.profiles.map((profile) => ({
     ...profile,
     // Names were optional when the profile was written by an older build.
-    name: typeof profile.name === 'string' && profile.name.trim() ? profile.name : deriveProfileName(profile.baseURL)
+    name:
+      typeof profile.name === 'string' && profile.name.trim()
+        ? profile.name
+        : deriveProfileName(profile.baseURL)
   }));
 
   return {
@@ -221,7 +226,9 @@ export const getStoredProviderConfig = async (): Promise<{
 };
 
 /** One profile by id, with its decrypted key. Used to test a profile that is not active. */
-export const getStoredProviderProfile = async (profileId: string): Promise<StoredProviderProfileWithKey | undefined> => {
+export const getStoredProviderProfile = async (
+  profileId: string
+): Promise<StoredProviderProfileWithKey | undefined> => {
   const state = await readState();
   const profile = state.profiles.find((entry) => entry.id === profileId);
   if (!profile) return undefined;
@@ -238,27 +245,50 @@ export const getStoredProviderProfile = async (profileId: string): Promise<Store
   };
 };
 
-export const saveStoredProviderProfile = async (input: LyricsAnalysisProviderProfileInput) => {
+// Atomic rename alone cannot serialize read/modify/write cycles. Keep the lock
+// through the final read and release it after failures as well as successes.
+let writeQueue = Promise.resolve();
+const serializeChange = <T>(operation: () => Promise<T>) => {
+  const result = writeQueue.then(operation);
+  writeQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+};
+
+const saveProfile = async (input: LyricsAnalysisProviderProfileInput) => {
   const state = await readState();
-  const baseURL = input.baseURL.trim();
+  const baseURL = normalizeLyricsProviderURL(input.baseURL);
+  if (!baseURL) throw new Error('Invalid provider URL.');
   const modelId = input.modelId.trim();
   const name = input.name?.trim() || deriveProfileName(baseURL);
   const existingIndex = input.id
     ? state.profiles.findIndex((profile) => profile.id === input.id)
     : -1;
 
+  if (input.id && existingIndex < 0) throw new Error('Provider profile no longer exists.');
+
   if (existingIndex >= 0) {
     const existing = state.profiles[existingIndex];
+    const key = input.apiKey?.trim();
+    if (
+      !key &&
+      normalizeLyricsProviderURL(existing.baseURL) !== baseURL &&
+      (existing.apiKeyEncrypted || existing.apiKeyPlain)
+    ) {
+      throw new Error('Enter a new key when changing endpoints.');
+    }
     const next: StoredProfileFile = {
       id: existing.id,
       name,
       baseURL,
       modelId,
-      apiKeyEncrypted: existing.apiKeyEncrypted,
-      apiKeyPlain: existing.apiKeyPlain
+      ...(key
+        ? encryptApiKey(key)
+        : { apiKeyEncrypted: existing.apiKeyEncrypted, apiKeyPlain: existing.apiKeyPlain })
     };
 
-    if (input.apiKey !== undefined) Object.assign(next, encryptApiKey(input.apiKey.trim()));
     state.profiles[existingIndex] = next;
   } else {
     const profile: StoredProfileFile = {
@@ -277,16 +307,13 @@ export const saveStoredProviderProfile = async (input: LyricsAnalysisProviderPro
   await writeState(state);
 
   logger.debug('Saved a lyrics analysis provider profile.', {
-    name,
-    baseURL,
-    modelId,
     updated: existingIndex >= 0
   });
 
   return getStoredProviderProfiles();
 };
 
-export const setActiveProviderProfile = async (profileId: string) => {
+const activateProfile = async (profileId: string) => {
   const state = await readState();
 
   if (!state.profiles.some((profile) => profile.id === profileId))
@@ -298,7 +325,7 @@ export const setActiveProviderProfile = async (profileId: string) => {
   return getStoredProviderProfiles();
 };
 
-export const deleteProviderProfile = async (profileId: string) => {
+const removeProfile = async (profileId: string) => {
   const state = await readState();
   const remaining = state.profiles.filter((profile) => profile.id !== profileId);
 
@@ -313,3 +340,12 @@ export const deleteProviderProfile = async (profileId: string) => {
 
   return getStoredProviderProfiles();
 };
+
+export const saveStoredProviderProfile = (input: LyricsAnalysisProviderProfileInput) =>
+  serializeChange(() => saveProfile(input));
+
+export const setActiveProviderProfile = (profileId: string) =>
+  serializeChange(() => activateProfile(profileId));
+
+export const deleteProviderProfile = (profileId: string) =>
+  serializeChange(() => removeProfile(profileId));

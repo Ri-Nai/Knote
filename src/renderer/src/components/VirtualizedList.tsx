@@ -1,11 +1,11 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer';
 import { type CSSProperties, type ReactNode, forwardRef } from 'react';
-import { Virtuoso, type Components, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
+import { Virtuoso, type Components, type IndexLocationWithAlign, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 
 type Props<T extends object> = {
   data: T[];
   fixedItemHeight: number;
-  scrollTopOffset?: number;
+  scrollTopOffset?: number | IndexLocationWithAlign;
   itemContent: (index: number, item: T) => ReactNode;
   components?: Components<T>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

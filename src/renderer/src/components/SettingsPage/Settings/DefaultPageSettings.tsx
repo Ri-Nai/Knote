@@ -29,6 +29,7 @@ const DefaultPageSettings = () => {
               { label: t('sideBar.search'), value: 'Search' },
               { label: t('common.song_other'), value: 'Songs' },
               { label: t('common.playlist_other'), value: 'Playlists' },
+              { label: t('common.folder_other'), value: 'Folders' },
               { label: t('common.artist_other'), value: 'Artists' },
               { label: t('common.album_other'), value: 'Albums' },
               { label: t('common.genre_other'), value: 'Genres' }

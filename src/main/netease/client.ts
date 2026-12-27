@@ -36,10 +36,8 @@ const NETWORK_ERROR_MESSAGE = 'NETEASE_NETWORK_ERROR';
  * would treat every like/unlike as a session event.
  */
 const SESSION_MUTATING: ReadonlySet<string> = new Set([
-  'login_qr_check',
   'login_status',
   'login_refresh',
-  'logout',
   'register_anonimous'
 ]);
 
@@ -49,6 +47,8 @@ const SESSION_MUTATING: ReadonlySet<string> = new Set([
  */
 const GUEST_BOOTSTRAP_EXEMPT: ReadonlySet<string> = new Set([
   ...SESSION_MUTATING,
+  'logout',
+  'login_qr_check',
   'login_qr_key',
   'login_qr_create'
 ]);
@@ -106,23 +106,26 @@ export const callNetease = async (
         .response;
       const body = response?.body ?? {};
       const code = typeof body.code === 'number' ? body.code : undefined;
-      logger.warn('NetEase API call failed.', { name, code, error });
+      logger.warn('NetEase API call failed.', { name, code });
       throw new NeteaseApiError(`NetEase ${name} failed`, code, response?.status);
     }
 
-    logger.error('NetEase API call failed.', { name, error });
+    logger.error('NetEase API call failed.', { name });
     throw new NeteaseApiError(NETWORK_ERROR_MESSAGE, undefined, undefined);
   }
 
   // Keep login renewals and server-issued session state (NMTID, __csrf, MUSIC_U refreshes).
-  if (SESSION_MUTATING.has(name)) {
+  // QR confirmation and logout are committed by the auth flow, exactly once.
+  if (SESSION_MUTATING.has(name) && (result.body.code ?? result.status) === 200 && !options.cookie) {
     const extra: Record<string, string> = {};
     if (name === 'register_anonimous') {
       const token = (result.body as { token?: unknown }).token;
       if (typeof token === 'string') extra.MUSIC_A = token;
       extra.deviceId = getDeviceId();
     }
-    await patchNeteaseSession(result.cookie ?? [], extra);
+    await patchNeteaseSession(result.cookie ?? [], extra, {
+      session: typeof cookie === 'object' ? cookie.MUSIC_U : undefined
+    });
   }
 
   return result;

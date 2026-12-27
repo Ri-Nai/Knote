@@ -18,11 +18,12 @@ const NewPlaylistPrompt = (props: NewPlaylistPromptProp) => {
   const { changePromptMenuData, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
+  const mac = window.api.properties.platform === 'darwin';
   const [input, setInput] = useState('');
   const [artworkPath, setArtworkPath] = useState('');
 
   const createNewPlaylist = (playlistName: string) => {
-    if (playlistName !== '') {
+    if (playlistName.trim()) {
       window.api.playlistsData
         .addNewPlaylist(playlistName.trim(), undefined, artworkPath)
         .then((res) => {
@@ -58,7 +59,7 @@ const NewPlaylistPrompt = (props: NewPlaylistPromptProp) => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center">
+    <div className="create-playlist-sheet flex flex-col items-center justify-center">
       <div className="img-container relative mb-8 max-w-[50%] rounded-xl">
         <Img
           src={artworkPath ? `knote://localfiles/${artworkPath}` : PlaylistDefaultCover}
@@ -67,7 +68,11 @@ const NewPlaylistPrompt = (props: NewPlaylistPromptProp) => {
           className="aspect-square w-full max-w-[15rem] rounded-xl shadow-lg"
         />
         <Button
-          className="artwork-update-btn bg-background-color-3! hover:bg-font-color-highlight! dark:bg-dark-background-color-2! dark:hover:bg-dark-background-color-3! dark:hover:text-font-color-black absolute -right-8 -bottom-4 mr-0 aspect-square rounded-full border-none outline-offset-1 transition-[background] focus-visible:outline!"
+          className={
+            mac
+              ? 'artwork-update-btn'
+              : 'artwork-update-btn bg-background-color-3! hover:bg-font-color-highlight! dark:bg-dark-background-color-2! dark:hover:bg-dark-background-color-3! dark:hover:text-font-color-black absolute -right-8 -bottom-4 mr-0 aspect-square rounded-full border-none outline-offset-1 transition-[background] focus-visible:outline!'
+          }
           iconName="edit"
           iconClassName="group:hover:text-font-color-black dark:group:hover:text-font-color-black mr-0"
           clickHandler={() =>
@@ -85,20 +90,31 @@ const NewPlaylistPrompt = (props: NewPlaylistPromptProp) => {
       <input
         type="text"
         name="playlistName"
-        className="playlist-name-input bg-background-color-2! text-font-color-black dark:bg-dark-background-color-2! dark:text-font-color-white w-fit max-w-[75%] min-w-[400px] rounded-2xl border-[transparent] px-6 py-3 text-lg outline-hidden"
+        className={
+          mac
+            ? 'playlist-name-input'
+            : 'playlist-name-input bg-background-color-2! text-font-color-black dark:bg-dark-background-color-2! dark:text-font-color-white w-fit max-w-[75%] min-w-[400px] rounded-2xl border-[transparent] px-6 py-3 text-lg outline-hidden'
+        }
+        aria-label={t('renamePlaylistPrompt.playlistName')}
         placeholder={t('renamePlaylistPrompt.playlistName')}
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter') createNewPlaylist(e.currentTarget.value);
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && input.trim())
+            createNewPlaylist(e.currentTarget.value);
         }}
         autoFocus
       />
       <Button
         label={t('playlistsPage.addPlaylist')}
         iconName="add"
-        className="bg-background-color-3! text-font-color-black! dark:bg-dark-background-color-3! dark:text-font-color-black mt-6 mr-0! cursor-pointer justify-center p-2 px-8! py-3! text-lg"
+        isDisabled={!input.trim()}
+        className={
+          mac
+            ? 'create-button'
+            : 'bg-background-color-3! text-font-color-black! dark:bg-dark-background-color-3! dark:text-font-color-black mt-6 mr-0! cursor-pointer justify-center p-2 px-8! py-3! text-lg'
+        }
         clickHandler={() => createNewPlaylist(input)}
       />
     </div>

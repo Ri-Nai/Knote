@@ -7,6 +7,7 @@ import {
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -88,6 +89,18 @@ function ArtistPage() {
   const selectAllHandler = useSelectAllHandler(artistsData, 'artist', 'artistId');
 
   console.log('offset', currentlyActivePage?.data);
+  if (window.api.properties.platform === 'darwin' && !artistsData?.length) {
+    return (
+      <LibraryEmptyState
+        title={t('common.artist_other')}
+        icon="people"
+        clearFilter={
+          filteringOrder === 'notSelected' ? undefined : () => setFilteringOrder('notSelected')
+        }
+      />
+    );
+  }
+
   return (
     <MainContainer
       className="appear-from-bottom artists-list-container h-full! overflow-hidden pb-0!"

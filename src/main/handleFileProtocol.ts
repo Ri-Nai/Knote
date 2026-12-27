@@ -1,15 +1,19 @@
-import { createReadStream, existsSync, statSync } from 'fs';
-import { pathToFileURL } from 'url';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { extname, isAbsolute } from 'node:path';
+import { Readable } from 'node:stream';
 
-import { net } from 'electron';
 import mime from 'mime';
 
 import { getNeteaseQualityFromPath, tryGetNeteaseIdFromPath } from '../common/netease';
 import logger from './logger';
 import { getNeteaseStream } from './netease/catalog';
+import { mediaRange } from './utils/mediaRequest';
 
 export const handleFileProtocol = async (req: GlobalRequest) => {
   try {
+    if (req.method !== 'GET' && req.method !== 'HEAD')
+      return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
     const url = new URL(req.url);
 
     // NetEase songs stream through this protocol as a proxy: the CDN sends no CORS headers, and
@@ -17,95 +21,48 @@ export const handleFileProtocol = async (req: GlobalRequest) => {
     // audio data through. URLs expire in ~20 minutes, so each request resolves a fresh stream.
     if (url.hostname === 'netease') return await handleNeteaseStreamRoute(req, url);
 
-    const { pathname } = url;
-    const decodedPath = decodeURIComponent(pathname);
-    const filePath =
-      process.platform === 'darwin' ? decodedPath : decodedPath.replace(/^[/\\]{1,2}/gm, '');
-
-    if (!existsSync(filePath)) {
-      logger.warn('File not found via knote:// protocol', { url: req.url, filePath });
-      return new Response('File not found', { status: 404 });
-    }
-
+    if (url.hostname !== 'localfiles') return new Response(null, { status: 404 });
+    const decoded = decodeURIComponent(url.pathname);
+    const filePath = process.platform === 'win32' ? decoded.replace(/^\/+/, '') : decoded;
+    if (!isAbsolute(filePath) || filePath.includes('\0'))
+      return new Response(null, { status: 400 });
     const mimeType = mime.getType(filePath) || 'application/octet-stream';
-    const stat = statSync(filePath);
-    const fileSize = stat.size;
-    const range = req.headers.get('range');
-    logger.silly('Serving file from knote://', { url: req.url, range, filePath, mimeType });
-
-    const headers: Record<string, string> = {
+    if (
+      !/^(audio|image|video)\//.test(mimeType) &&
+      !['.m4r', '.ogg', '.opus', '.aac', '.flac'].includes(extname(filePath).toLowerCase())
+    )
+      return new Response(null, { status: 415 });
+    const info = await stat(filePath);
+    if (!info.isFile()) return new Response(null, { status: 404 });
+    const headers = new Headers({
       'Content-Type': mimeType,
+      'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
+      'Content-Length': String(info.size),
       'Cache-Control': 'no-cache'
-    };
-
-    if (range) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-
-      if (start >= fileSize || end >= fileSize || start > end) {
-        return new Response(null, {
-          status: 416,
-          headers: { ...headers, 'Content-Range': `bytes */${fileSize}` }
-        });
-      }
-
-      const chunksize = end - start + 1;
-
-      // Create a proper ReadableStream from the file stream
-      const fileStream = createReadStream(filePath, { start, end });
-
-      const webStream = new ReadableStream({
-        start(controller) {
-          fileStream.on('data', (chunk) => {
-            try {
-              // Ensure chunk is a Buffer before converting to Uint8Array
-              const bufferChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-              controller.enqueue(new Uint8Array(bufferChunk));
-            } catch (error) {
-              // Stream might be closed, ignore the error
-              if (controller.desiredSize !== null) {
-                controller.error(error);
-              }
-            }
-          });
-
-          fileStream.on('end', () => {
-            try {
-              controller.close();
-            } catch {
-              // Stream might already be closed, ignore the error
-            }
-          });
-
-          fileStream.on('error', (error) => {
-            try {
-              controller.error(error);
-            } catch {
-              // Stream might already be closed, ignore the error
-            }
-          });
-        },
-
-        cancel() {
-          fileStream.destroy();
-        }
+    });
+    const range = req.headers.get('range');
+    const slice = range && req.method === 'GET' ? mediaRange(range, info.size) : undefined;
+    if (range && req.method === 'GET' && !slice)
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': 'bytes */' + info.size }
       });
-
-      headers['Content-Range'] = `bytes ${start}-${end}/${fileSize}`;
-      headers['Content-Length'] = chunksize.toString();
-
-      return new Response(webStream, {
-        status: 206,
-        headers
-      });
-    } else {
-      const asFileUrl = pathToFileURL(filePath).toString();
-      const response = await net.fetch(asFileUrl);
-      return response;
+    if (slice) {
+      headers.set('Content-Range', 'bytes ' + slice.start + '-' + slice.end + '/' + info.size);
+      headers.set('Content-Length', String(slice.end - slice.start + 1));
     }
+    if (req.method === 'HEAD' || !info.size) return new Response(null, { headers });
+    // Backpressure is measured in bytes, rather than buffering the entire file on a slow player.
+    const file = createReadStream(filePath, slice);
+    const body = Readable.toWeb(file, {
+      strategy: { highWaterMark: 256 * 1024, size: (chunk) => chunk.byteLength }
+    }) as ReadableStream<Uint8Array>;
+    return new Response(body, { status: slice ? 206 : 200, headers });
   } catch (error) {
+    if (error instanceof URIError) return new Response(null, { status: 400 });
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return new Response(null, { status: 404 });
     logger.error('Error handling media protocol:', { error }, error);
     return new Response('Internal Server Error', { status: 500 });
   }
@@ -138,14 +95,8 @@ const handleNeteaseStreamRoute = async (req: GlobalRequest, url: URL) => {
     return new Response('NetEase stream unavailable', { status: 404 });
   }
 
-  const headers: Record<string, string> = {
-    'Accept-Ranges': 'bytes',
-    // The URL may redirect to several CDN hosts; keep the player's Range prompt alive instead.
-    'Cache-Control': 'no-cache',
-    'Content-Type': `audio/${streamInfo.type || 'mp3'}`
-  };
-
-  if (streamInfo.size > 0) headers['Content-Length'] = `${streamInfo.size}`;
+  // Content-Length describes the request body. A media GET has none.
+  const headers: Record<string, string> = { 'Accept-Encoding': 'identity' };
 
   const range = req.headers.get('range');
   if (range) headers.Range = range;
@@ -154,7 +105,11 @@ const handleNeteaseStreamRoute = async (req: GlobalRequest, url: URL) => {
     // Preserving the Range header lets seek requests get 206 bodies; otherwise the CDN answers
     // 200 with the full body. Node fetch (undici) follows the CDN's redirects itself; Electron's
     // net.fetch rejects these URLs with net::ERR_INVALID_ARGUMENT even though they are valid.
-    const response = await fetch(streamInfo.url, { headers });
+    const response = await fetch(streamInfo.url, {
+      headers,
+      method: req.method,
+      signal: req.signal
+    });
 
     const responseHeaders = new Headers();
     for (const headerName of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {

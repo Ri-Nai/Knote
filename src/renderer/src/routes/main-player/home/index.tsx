@@ -12,8 +12,8 @@ import MainContainer from '@renderer/components/MainContainer';
 import NeteaseRecommendations from '@renderer/components/Netease/NeteaseRecommendations';
 import SecondaryContainer from '@renderer/components/SecondaryContainer';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
-import useResizeObserver from '@renderer/hooks/useResizeObserver';
 import { useNeteaseSession } from '@renderer/hooks/useNeteaseSession';
+import useResizeObserver from '@renderer/hooks/useResizeObserver';
 import { queryClient } from '@renderer/index';
 import { artistQuery } from '@renderer/queries/aritsts';
 import { homeQuery } from '@renderer/queries/home';
@@ -32,20 +32,22 @@ import historyPlaylistCoverImage from '../../../assets/images/webp/history-playl
 export const Route = createFileRoute('/main-player/home/')({
   component: HomePage,
   loader: async () => {
-    await queryClient.ensureQueryData(
-      songQuery.all({ sortType: 'dateAddedDescending', start: 0, end: 30 })
-    );
-    await queryClient.ensureQueryData(homeQuery.recentlyPlayedSongs);
-    await queryClient.ensureQueryData(homeQuery.recentSongArtists);
-    await queryClient.ensureQueryData(homeQuery.mostLovedSongs);
-    await queryClient.ensureQueryData(
-      artistQuery.all({
-        sortType: 'mostLovedDescending',
-        filterType: 'notSelected',
-        start: 0,
-        end: 30
-      })
-    );
+    await Promise.all([
+      queryClient.ensureQueryData(
+        songQuery.all({ sortType: 'dateAddedDescending', start: 0, end: 30 })
+      ),
+      queryClient.ensureQueryData(homeQuery.recentlyPlayedSongs),
+      queryClient.ensureQueryData(homeQuery.recentSongArtists),
+      queryClient.ensureQueryData(homeQuery.mostLovedSongs),
+      queryClient.ensureQueryData(
+        artistQuery.all({
+          sortType: 'mostLovedDescending',
+          filterType: 'notSelected',
+          start: 0,
+          end: 30
+        })
+      )
+    ]);
   }
 });
 
@@ -85,6 +87,7 @@ function HomePage() {
     staleTime: 60 * 60_000
   });
 
+  const mac = window.api.properties.platform === 'darwin';
   const SONG_CARD_MIN_WIDTH = 280;
   const ARTIST_WIDTH = 175;
 
@@ -315,24 +318,25 @@ function HomePage() {
     >
       <>
         {/* First-run guidance: only appears while no lyrics-analysis provider is configured. */}
-        <LyricsAnalysisOnboardingCard />
-        <SecondaryContainer className="appear-from-bottom mt-4 h-fit max-h-full w-full pb-4 pl-8">
+        {!mac && <LyricsAnalysisOnboardingCard />}
+        <SecondaryContainer className="home-shortcuts appear-from-bottom mt-4 h-fit max-h-full w-full pb-4 pl-8">
           <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-4 flex items-center justify-between text-2xl font-medium">
-            {t('homePage.favoritesAndRecaps')}
+            {t(mac ? 'sideBar.home' : 'homePage.favoritesAndRecaps')}
           </div>
-          <div className="flex gap-4">
+          <div className="shortcut-items grid max-w-3xl grid-cols-2 gap-5 pr-5">
             <SpecialPlaylistCard
               playlistId={SpecialPlaylists.Favorites}
-              label="Favorites"
+              label={t(mac ? 'sideBar.starred' : 'playlistsPage.favorites')}
               to="/main-player/playlists/favorites"
               artworkPath={favoritesPlaylistCoverImage}
             />
             <SpecialPlaylistCard
               playlistId={SpecialPlaylists.History}
-              label="History"
+              label={t(mac ? 'sideBar.recent' : 'playlistsPage.history')}
               to="/main-player/playlists/history"
               artworkPath={historyPlaylistCoverImage}
             />
+            {mac && <LyricsAnalysisOnboardingCard />}
           </div>
         </SecondaryContainer>
         {recentlyAddedSongsContainerRef.current && (
@@ -369,6 +373,7 @@ function HomePage() {
 
         {latestSongs.length === 0 && (
           <div className="no-songs-container appear-from-bottom text-font-color-black dark:text-font-color-white flex h-full w-full flex-col items-center justify-center text-center text-xl">
+            {mac && <div className="mac-library-title">{t('sideBar.local')}</div>}
             <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight mb-4 text-6xl">
               brightness_empty
             </span>{' '}

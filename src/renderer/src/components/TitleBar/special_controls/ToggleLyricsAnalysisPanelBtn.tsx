@@ -15,12 +15,12 @@ const ToggleLyricsAnalysisPanelBtn = ({ isOpen, onToggle }: Props) => {
 
   return (
     <Button
-      className={`close-lyrics-analysis-panel-btn hover:bg-background-color-2 hover:text-font-color-highlight dark:hover:bg-dark-background-color-2 dark:hover:text-font-color-highlight !mr-1 relative ${TITLEBAR_ICON_BTN_BASE}after:absolute after:bottom-0 after:left-1/2 after:h-1 after:w-1/2 after:-translate-x-1/2 after:rounded-full after:bg-dark-background-color-3 after:opacity-0 after:content-[''] after:transition-opacity ${
+      className={`close-lyrics-analysis-panel-btn hover:bg-background-color-2 hover:text-font-color-highlight dark:hover:bg-dark-background-color-2 dark:hover:text-font-color-highlight relative !mr-1 ${TITLEBAR_ICON_BTN_BASE}after:absolute after:bg-dark-background-color-3 after:bottom-0 after:left-1/2 after:h-1 after:w-1/2 after:-translate-x-1/2 after:rounded-full after:opacity-0 after:transition-opacity after:content-[''] ${
         isOpen && TOGGLE_ACTIVE_BAR
       }`}
       clickHandler={onToggle}
       tooltipLabel={t('lyricsAnalysis.togglePanel')}
-      iconName="menu"
+      iconName={window.api.properties.platform === 'darwin' ? 'menu_book' : 'menu'}
       iconClassName="material-icons-round icon text-center text-xl leading-none transition-[background] ease-in-out"
     />
   );

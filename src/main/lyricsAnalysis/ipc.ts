@@ -7,6 +7,7 @@ import {
   type LyricsAnalysisProviderTestResult,
   type LyricsAnalysisRequest
 } from '../../common/lyricsAnalysis';
+import { normalizeLyricsProviderURL } from '../../common/lyricsProviderURL';
 import logger from '../logger';
 import { testLyricsAnalysisProviderInWorker } from './analysisWorkerClient';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   getCachedLyricsAnalysisSnapshot,
   getLyricsAnalysisSession,
+  requestManualAnalysis,
   prepareLyricsAnalysisSession
 } from './sessionManager';
 
@@ -43,6 +45,11 @@ export const registerLyricsAnalysisIpc = () => {
   ipcMain.handle(
     'app/lyricsAnalysis/prepareSession',
     (_, request: LyricsAnalysisRequest) => prepareLyricsAnalysisSession(request)
+  );
+
+  ipcMain.handle(
+    'app/lyricsAnalysis/manual',
+    (_, request: LyricsAnalysisRequest, resume: boolean) => requestManualAnalysis(request, resume)
   );
 
   ipcMain.handle('app/lyricsAnalysis/getSession', () => getLyricsAnalysisSession());
@@ -100,9 +107,15 @@ export const registerLyricsAnalysisIpc = () => {
     ): Promise<LyricsAnalysisProviderTestResult> => {
       // Testing a saved but inactive profile must use that profile's own key, not the active one.
       const saved = input?.profileId ? await getStoredProviderProfile(input.profileId) : undefined;
-      const baseURL = input?.baseURL?.trim() || saved?.baseURL || '';
-      // An empty apiKey from the form means "reuse the saved key".
-      const apiKey = input?.apiKey?.trim() || saved?.apiKey || '';
+      const baseURL = normalizeLyricsProviderURL(input?.baseURL ?? saved?.baseURL ?? '');
+      if (!baseURL) {
+        return { ok: false, latencyMs: 0, errorCode: 'endpointUnsupported', message: 'Invalid provider URL.' };
+      }
+      const sameEndpoint = saved && normalizeLyricsProviderURL(saved.baseURL) === baseURL;
+      const apiKey = input?.apiKey?.trim() || (sameEndpoint && saved.apiKey);
+      if (!apiKey) {
+        return { ok: false, latencyMs: 0, errorCode: 'authFailed', message: 'Enter a key for this endpoint.' };
+      }
 
       try {
         return await testLyricsAnalysisProviderInWorker({

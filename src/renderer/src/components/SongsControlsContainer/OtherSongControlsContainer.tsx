@@ -66,6 +66,12 @@ const OtherSongControlsContainer = () => {
           },
           { label: '', isContextMenuItemSeperator: true, handlerFunction: () => true },
           {
+            label: t('lyricsAnalysis.manual.manage'),
+            iconName: 'edit_note',
+            iconClassName: 'material-icons-round-outlined mr-2',
+            handlerFunction: () => navigate({ to: '/main-player/lyrics' })
+          },
+          {
             label: t('player.showCurrentQueue'),
             iconName: 'table_rows',
             iconClassName: 'material-icons-round-outlined mr-2',
@@ -82,7 +88,7 @@ const OtherSongControlsContainer = () => {
             label: t('player.openInFullScreen'),
             iconName: 'fullscreen',
             iconClassName: 'material-icons-round-outlined mr-2',
-            handlerFunction: () => updatePlayerType('full')
+            handlerFunction: () => navigate({ to: '/fullscreen-player' })
           }
         ],
         pageX,
@@ -105,7 +111,7 @@ const OtherSongControlsContainer = () => {
             <span
               className={`${isActive ? 'material-icons-round' : 'material-icons-round-outlined'} group-[.active]:text-font-color-highlight! dark:group-[.active]:text-dark-font-color-highlight! text-[1.3rem] opacity-60 transition-[color,opacity] group-[.active]:opacity-100! hover:opacity-80`}
             >
-              table_rows
+              {window.api.properties.platform === 'darwin' ? 'queue_music' : 'table_rows'}
             </span>
           );
         }}
@@ -114,7 +120,7 @@ const OtherSongControlsContainer = () => {
       <NavLink
         to="/mini-player"
         onClick={stopPropagation}
-        className={`full-screen-player-btn text-font-color-black text-opacity-60 after:bg-font-color-highlight dark:text-font-color-white dark:after:bg-dark-font-color-highlight mr-6! rounded-none! border-0! bg-transparent p-0! outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:outline! lg:hidden dark:bg-transparent dark:hover:bg-transparent`}
+        className={`mini-player-btn full-screen-player-btn text-font-color-black text-opacity-60 after:bg-font-color-highlight dark:text-font-color-white dark:after:bg-dark-font-color-highlight mr-6! rounded-none! border-0! bg-transparent p-0! outline-offset-1 after:absolute after:h-1 after:w-1 after:translate-y-4 after:rounded-full after:opacity-0 after:transition-opacity hover:bg-transparent focus-visible:outline! lg:hidden dark:bg-transparent dark:hover:bg-transparent`}
         title={t('player.openInMiniPlayer')}
       >
         {({ isActive }) => {
@@ -175,7 +181,8 @@ const OtherSongControlsContainer = () => {
         onKeyDown={stopPropagation}
         role="presentation"
       >
-        <span
+        <button
+          type="button"
           title={t('player.otherSettings')}
           className="material-icons-round icon text-font-color-black dark:text-font-color-white cursor-pointer text-xl opacity-60 transition-opacity hover:opacity-80"
           onClick={(e) => {
@@ -188,7 +195,7 @@ const OtherSongControlsContainer = () => {
           onContextMenu={(e) => openOtherSettingsContextMenu(e.pageX, e.pageY)}
         >
           more_horiz
-        </span>
+        </button>
       </div>
     </div>
   );

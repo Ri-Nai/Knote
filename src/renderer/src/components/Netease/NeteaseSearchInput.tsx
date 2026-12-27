@@ -23,9 +23,9 @@ interface NeteaseSearchInputProps {
  * The inner content of a NetEase search input (icon, text field, clear button) plus its
  * keyword-suggestion dropdown, built on Headless UI's `Combobox` for keyboard navigation,
  * outside-click dismissal and the portaled option list (whose `anchor` keeps tracking the input
- * through layout shifts). The list opens on typing, not on focus: the search page auto-focuses
- * its input and replays an enter animation on every mount, and an opening list would anchor to
- * the input's mid-animation position.
+ * through layout shifts). The list opens on typing, not on focus: the search page auto-focuses its
+ * input and replays an enter animation on every mount, and an opening list would anchor to the
+ * input's mid-animation position.
  *
  * The pill-shaped shell stays with the caller — its width differs per page — while this component
  * fills it. Enter always searches the typed text, while clicking (or arrowing into) a suggestion
@@ -89,6 +89,7 @@ const NeteaseSearchInput = ({
             // Enter always searches what the user actually typed. Merged handler order puts this
             // first and skips Headless UI's own Enter branch once default is prevented — without
             // this, its default-to-first-option logic commits the top suggestion instead.
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') {
               e.preventDefault();
               submit(e.currentTarget.value);
@@ -119,7 +120,7 @@ const NeteaseSearchInput = ({
         // events fell through to the page behind it. Cap it through the official variable. The
         // class must stay a literal — Tailwind's scanner does not see interpolated class names
         // (keep it in sync with SUGGEST_MAX_HEIGHT above).
-        className="bg-background-color-1 dark:bg-dark-background-color-1 z-100 mt-1 w-[var(--input-width)] overflow-y-auto rounded-2xl p-2 shadow-xl empty:hidden [--anchor-max-height:18rem]"
+        className="netease-suggestions bg-background-color-1 dark:bg-dark-background-color-1 z-100 mt-1 w-[var(--input-width)] overflow-y-auto rounded-2xl p-2 shadow-xl [--anchor-max-height:18rem] empty:hidden"
       >
         {/* Gate on the debounced keyword too: right after clearing the input, the previous
             keyword's options would otherwise flash for a frame until the debounce catches up. */}
@@ -128,7 +129,7 @@ const NeteaseSearchInput = ({
             <ComboboxOption
               key={keyword}
               value={keyword}
-              className="text-font-color-black dark:text-font-color-white flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm data-[focus]:bg-background-color-2 dark:data-[focus]:bg-dark-background-color-2"
+              className="text-font-color-black dark:text-font-color-white data-[focus]:bg-background-color-2 dark:data-[focus]:bg-dark-background-color-2 flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm"
             >
               <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight text-lg">
                 search

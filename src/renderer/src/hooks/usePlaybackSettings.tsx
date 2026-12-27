@@ -7,6 +7,7 @@ import {
   ensureNeteaseLikes,
   isNeteaseSongLiked,
   resetNeteaseLikes,
+  subscribeToLikes,
   toggleNeteaseSongFavorite
 } from '../other/neteaseLikes';
 import toggleSongIsFavorite from '../other/toggleSongIsFavorite';
@@ -51,24 +52,16 @@ export function usePlaybackSettings(player: HTMLAudioElement) {
   // to unliked and the cache may finish loading after playback already started.
   const { data: neteaseProfile } = useQuery(neteaseQuery.session);
   useEffect(() => {
-    if (!neteaseProfile?.userId) {
-      resetNeteaseLikes();
-      return undefined;
-    }
-    ensureNeteaseLikes(neteaseProfile.userId)
-      .then(() => {
-        const { songId } = store.state.currentSongData;
-        if (tryDecodeNeteaseSongId(songId) !== null) {
-          const isLiked = isNeteaseSongLiked(songId);
-          if (isLiked !== store.state.currentSongData.isAFavorite) {
-            store.state.currentSongData.isAFavorite = isLiked;
-            dispatch({ type: 'TOGGLE_IS_FAVORITE_STATE', data: isLiked });
-          }
-        }
-        return undefined;
-      })
-      .catch((err) => console.error(err));
-    return undefined;
+    const unsubscribe = subscribeToLikes(() => {
+      const { songId, isAFavorite } = store.state.currentSongData;
+      if (tryDecodeNeteaseSongId(songId) === null) return;
+      const liked = isNeteaseSongLiked(songId);
+      if (liked !== isAFavorite) dispatch({ type: 'TOGGLE_IS_FAVORITE_STATE', data: liked });
+    });
+    if (neteaseProfile?.userId) {
+      void ensureNeteaseLikes(neteaseProfile.userId).catch((err) => console.error(err));
+    } else resetNeteaseLikes();
+    return unsubscribe;
   }, [neteaseProfile?.userId]);
 
   const toggleRepeat = useCallback((newState?: RepeatTypes) => {
@@ -117,29 +110,19 @@ export function usePlaybackSettings(player: HTMLAudioElement) {
       // NetEase songs live in the negative id space and like through the NetEase API; the local
       // toggle would try to flip them in the library DB, which has no such rows.
       if (isNeteaseSongId(store.state.currentSongData.songId)) {
-        void toggleNeteaseSongFavorite(store.state.currentSongData, isFavorite)
-          .then((newFavorite) => {
-            if (typeof newFavorite === 'boolean') {
-              store.state.currentSongData.isAFavorite = newFavorite;
-              return dispatch({
-                type: 'TOGGLE_IS_FAVORITE_STATE',
-                data: newFavorite
-              });
-            }
-            return undefined;
-          })
-          .catch((err) => console.error(err));
+        void toggleNeteaseSongFavorite(store.state.currentSongData, isFavorite);
         return;
       }
 
+      const targetId = store.state.currentSongData.songId;
       toggleSongIsFavorite(
-        store.state.currentSongData.songId,
+        targetId,
         store.state.currentSongData.isAFavorite,
         isFavorite,
         onlyChangeCurrentSongData
       )
         .then((newFavorite) => {
-          if (typeof newFavorite === 'boolean') {
+          if (targetId === store.state.currentSongData.songId && typeof newFavorite === 'boolean') {
             return dispatch({
               type: 'TOGGLE_IS_FAVORITE_STATE',
               data: newFavorite

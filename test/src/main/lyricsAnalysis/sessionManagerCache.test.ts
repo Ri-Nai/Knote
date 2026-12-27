@@ -134,6 +134,74 @@ describe('prepareLyricsAnalysisSession caching', () => {
     await fs.rm(userDataDir, { recursive: true, force: true });
   });
 
+  test('manual requests never start a paid job without a durable marker', async () => {
+    const input = request({ lines: lines('uncached') });
+    const dir = songCache.getLyricsAnalysisCacheDir();
+    await fs.mkdir(dir, { recursive: true });
+    const pathToMarker = path.join(dir, songCache.manualLyricsKey(input.lines) + '.json');
+    await fs.mkdir(pathToMarker + '.tmp');
+    await expect(sessionManager.requestManualAnalysis(input)).rejects.toThrow('cache');
+    await fs.writeFile(pathToMarker, '{');
+    await expect(sessionManager.requestManualAnalysis(input)).rejects.toThrow('cache');
+    expect(analyzeLyricsInWorker).not.toHaveBeenCalled();
+  });
+
+  test('manual requests join one job and reuse it across paths and UI languages', async () => {
+    const sent = installFakeWorker();
+    const input = request({ lines: lines('alpha', 'beta') });
+    const run = sessionManager.requestManualAnalysis;
+    await Promise.all([run(input), run(input)]);
+    const cached = await run({ ...input, songPath: '/other', uiLanguage: 'en' }, true);
+    expect(cached?.status).toBe('cached');
+    expect(cached?.lines).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('manual 429 preserves streamed lines and only resumes gaps by explicit request', async () => {
+    const sent = installFakeWorker();
+    const input = request({ lines: lines('alpha', 'beta', 'gamma') });
+    analyzeLyricsInWorker.mockImplementationOnce(async ({ lines: batch, onLine }) => {
+      onLine(makeAnalysis(batch[0]), 'first');
+      onLine(makeAnalysis(batch[1]), 'first');
+      throw { code: 'networkFailed', statusCode: 429, message: 'limited' };
+    });
+    const run = sessionManager.requestManualAnalysis;
+    const failed = await run(input);
+    expect(failed?.lines).toHaveLength(2);
+    expect((await run(input))?.lines).toHaveLength(2);
+    expect(sent).toHaveLength(0);
+    expect((await run(input, true))?.lines).toHaveLength(3);
+    expect(sent).toEqual([[input.lines[2]]]);
+  });
+
+  test('manual queue serializes songs and remembers even an empty interrupted attempt', async () => {
+    const sent = installFakeWorker();
+    const cached = request({ lines: lines('cached'), songPath: '/cached' });
+    await sessionManager.requestManualAnalysis(cached);
+    analyzeLyricsInWorker.mockClear();
+    sent.length = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    analyzeLyricsInWorker.mockImplementationOnce(async () => {
+      await gate;
+      throw new Error('interrupted');
+    });
+    const input = request({ lines: lines('alpha') });
+    const other = request({ lines: lines('beta'), songPath: '/other' });
+    const run = sessionManager.requestManualAnalysis;
+    const jobs = Promise.all([run(input), run(other), run(other)]);
+    await vi.waitFor(() => expect(analyzeLyricsInWorker).toHaveBeenCalledTimes(1));
+    expect((await run(cached))?.status).toBe('cached');
+    release();
+    await jobs;
+    await run(input);
+    expect(sent).toEqual([other.lines]);
+    await run(input, true);
+    expect(sent).toEqual([other.lines, input.lines]);
+  });
+
   test('reuses a line analyzed in a different song without calling the LLM for it', async () => {
     const sentBatches = installFakeWorker();
 

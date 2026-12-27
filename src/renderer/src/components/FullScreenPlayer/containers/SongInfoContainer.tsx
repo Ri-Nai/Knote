@@ -1,3 +1,4 @@
+import { isNeteaseSongId } from '@common/netease';
 import { store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
 import { useMemo, useState } from 'react';
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import DefaultSongCover from '../../../assets/images/webp/song_cover_default.webp';
 import calculateTime from '../../../utils/calculateTime';
 import Img from '../../Img';
+import FavoriteControl from '../../SongsControlsContainer/FavoriteControl';
 import UpNextSongPopup from '../../SongsControlsContainer/UpNextSongPopup';
 import LyricsAnalysisStatusIndicator from '../analysis/LyricsAnalysisStatusIndicator';
 
@@ -64,7 +66,7 @@ const SongInfoContainer = (props: Props) => {
           ? // Floats over the top third of the (relative) lyrics column only, so the analysis panel
             // stays clear. The horizontal padding mirrors the lyrics wrapper's gutter, so the
             // cover stays aligned with the lyric text at any window size.
-            'absolute top-0 left-0 z-10 h-[34%] w-full justify-center pt-10 px-10 pb-12'
+            'absolute top-0 left-0 z-10 h-[34%] w-full justify-center px-10 pt-10 pb-12'
           : 'gap-6 lg:ml-4 lg:w-full'
       }`}
     >
@@ -123,7 +125,7 @@ const SongInfoContainer = (props: Props) => {
               >
                 {currentSongData.title}
               </div>
-              {!currentSongData.isKnownSource && (
+              {!currentSongData.isKnownSource && !isNeteaseSongId(currentSongData.songId) && (
                 <span
                   className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight ml-2 cursor-pointer text-xl font-light hover:underline"
                   title="You are playing from an unknown source. Some features are disabled."
@@ -156,6 +158,7 @@ const SongInfoContainer = (props: Props) => {
                 : ''}
             </div>
           )}
+          {window.api.properties.platform === 'darwin' && <FavoriteControl />}
           <UpNextSongPopup
             onPopupAppears={(isVisible) => setIsNextSongPopupVisible(isVisible)}
             className="text-md! w-fit"
@@ -171,7 +174,7 @@ const SongInfoContainer = (props: Props) => {
             </div>
           )}
         </div>
-        {!isOverlay && (
+        {!isOverlay && window.api.properties.platform !== 'darwin' && (
           <div className="song-duration flex items-center gap-2">
             <LyricsAnalysisStatusIndicator />
             <span className="opacity-75">

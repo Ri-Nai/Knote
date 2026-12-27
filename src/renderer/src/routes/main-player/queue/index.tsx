@@ -5,22 +5,23 @@ import {
   type DraggableProvided,
   type DropResult
 } from '@hello-pangea/dnd';
-// import DefaultSongCover from '@renderer/assets/images/webp/song_cover_default.webp';
-// import DefaultPlaylistCover from '@renderer/assets/images/webp/playlist_cover_default.webp';
-// import FolderImg from '@renderer/assets/images/webp/empty-folder.webp';
 import NoSongsImage from '@renderer/assets/images/svg/Sun_Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import NeteaseSongRow from '@renderer/components/Netease/NeteaseSongRow';
 import Song from '@renderer/components/SongsPage/Song';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
-import { useNeteaseQueueRows, type QueueRowData } from '@renderer/hooks/useNeteaseQueueRows';
+import {
+  useNeteaseQueueRows,
+  movedPosition,
+  type QueueRowData
+} from '@renderer/hooks/useNeteaseQueueRows';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
-import { queryClient } from '@renderer/index';
+import i18n from '@renderer/i18n';
 import { queueQuery } from '@renderer/queries/queue';
-import { songQuery } from '@renderer/queries/songs';
 import { store } from '@renderer/store/store';
 import calculateTimeFromSeconds from '@renderer/utils/calculateTimeFromSeconds';
 import { baseInfoPageSearchParamsSchema } from '@renderer/utils/zod/baseInfoPageSearchParamsSchema';
@@ -47,11 +48,11 @@ export const Route = createFileRoute('/main-player/queue/')({
 
 /** The row's song duration in seconds, for both queue-duration totals and the per-row display. */
 const rowDuration = (row: QueueRowData) =>
-  row.kind === 'local' ? row.song.duration : row.summary.duration;
+  row.kind === 'local' ? row.song.duration : row.kind === 'missing' ? 0 : row.summary.duration;
 
 /** The row's song id, shared by the drag-and-drop clone path and the list path. */
 const rowSongId = (row: QueueRowData) =>
-  row.kind === 'local' ? row.song.songId : row.summary.songId;
+  row.kind === 'local' ? row.song.songId : row.kind === 'missing' ? row.songId : row.summary.songId;
 
 /**
  * One virtualized queue row, shared by the two drag-and-drop render paths: `Droppable`'s
@@ -62,6 +63,9 @@ const rowSongId = (row: QueueRowData) =>
  */
 const renderQueueRow = (input: {
   row: QueueRowData;
+  currentIndex: number;
+  pending: boolean;
+  playAt: () => void;
   index: number;
   provided: DraggableProvided;
   key: string;
@@ -74,9 +78,27 @@ const renderQueueRow = (input: {
 }) => {
   const { row, index, provided, key, removeFromQueueItem, isIndexingSongs, localSongExtras } =
     input;
+  if (row.kind === 'missing')
+    return (
+      <div
+        key={key}
+        ref={provided.innerRef}
+        {...provided.draggableProps}
+        {...provided.dragHandleProps}
+        className="queue-unavailable"
+      >
+        <span>{index + 1}</span>
+        <span>{i18n.t(input.pending ? 'common.loadingData' : 'currentQueuePage.missing')}</span>
+        <button type="button" onClick={() => removeFromQueueItem.handlerFunction?.()}>
+          {i18n.t('common.removeFromQueue')}
+        </button>
+      </div>
+    );
   if (row.kind === 'netease')
     return (
       <NeteaseSongRow
+        queueCurrent={input.currentIndex === index}
+        onPlayClick={input.playAt}
         provided={provided}
         key={key}
         index={index}
@@ -88,6 +110,8 @@ const renderQueueRow = (input: {
   const data = row.song;
   return (
     <Song
+      queueCurrent={input.currentIndex === index}
+      onPlayClick={input.playAt}
       provided={provided}
       key={key}
       isDraggable
@@ -135,24 +159,20 @@ function RouteComponent() {
   const { t } = useTranslation();
   const { scrollTopOffset } = Route.useSearch();
 
-  const { data: localQueuedSongs } = useQuery({
-    ...songQuery.queue(currentQueue),
-    enabled: currentQueue.length > 0
-  });
-
-  // Local rows and NetEase sentinel rows merged in queue order; undefined while local data loads.
-  const queueRows = useNeteaseQueueRows(currentQueue, localQueuedSongs);
-  const queuedSongs = queueRows;
-
+  const { rows: queuedSongs, pending, incomplete, retry } = useNeteaseQueueRows(currentQueue);
+  const onlineQueue = useMemo(() => currentQueue.some((id) => id < 0), [currentQueue]);
+  const useSummary = window.api.properties.platform === 'darwin' || onlineQueue;
+  const currentIndex = queue.position ?? 0;
   const { data: queueInfo } = useQuery({
     ...queueQuery.info({
       queueType: queue.metadata?.queueType ?? 'songs',
       id: queue.metadata?.queueId ?? ''
     }),
+    enabled: !useSummary && currentQueue.length > 0,
     select: (data): QueueInfo | undefined => {
       if (data) {
         if (queue.metadata?.queueType === 'songs')
-          return { artworkPath: currentSongData.artworkPath!, title: 'All Songs' };
+          return { artworkPath: currentSongData.artworkPath!, title: t('common.song_other') };
         if (queue.metadata?.queueType === 'folder')
           return {
             ...data,
@@ -170,7 +190,7 @@ function RouteComponent() {
   const ListRef = useRef<VirtuosoHandle>(null);
 
   const selectAllHandler = useSelectAllHandler(
-    (queuedSongs ?? []).map((row) => (row.kind === 'local' ? row.song : row.summary)),
+    useMemo(() => currentQueue.map((songId) => ({ songId })), [currentQueue]),
     'songs',
     'songId'
   );
@@ -184,21 +204,28 @@ function RouteComponent() {
     updatedQueue.splice(result.destination.index, 0, item);
 
     // Single call to updateQueueData
-    updateQueueData(undefined, updatedQueue, undefined, false, true);
+    updateQueueData(
+      movedPosition(queue.position ?? 0, result.source.index, result.destination.index),
+      updatedQueue,
+      false,
+      false
+    );
     return undefined;
   };
 
   const centerCurrentlyPlayingSong = useCallback(() => {
-    const index = currentQueue.indexOf(currentSongData.songId);
+    const cursor = queue.position ?? 0;
+    const index =
+      currentQueue[cursor] === currentSongData.songId
+        ? cursor
+        : currentQueue.indexOf(currentSongData.songId);
     if (ListRef && index >= 0) ListRef.current?.scrollToIndex({ index, align: 'center' });
-  }, [currentSongData.songId, currentQueue]);
+  }, [currentSongData.songId, currentQueue, queue.position]);
 
   useEffect(() => {
-    const timeOutId = setTimeout(() => centerCurrentlyPlayingSong(), 1000);
-
-    return () => {
-      if (timeOutId) clearTimeout(timeOutId);
-    };
+    if (!isAutoScrolling) return;
+    const frame = requestAnimationFrame(centerCurrentlyPlayingSong);
+    return () => cancelAnimationFrame(frame);
   }, [centerCurrentlyPlayingSong, isAutoScrolling]);
 
   const moreOptionsContextMenuItems = useMemo(
@@ -230,51 +257,71 @@ function RouteComponent() {
     [queue.position, queuedSongs]
   );
 
+  if (window.api.properties.platform === 'darwin' && !currentQueue?.length) {
+    return (
+      <LibraryEmptyState
+        title={t('currentQueuePage.queue')}
+        icon="queue_music"
+        message={t('currentQueuePage.empty')}
+      />
+    );
+  }
+
   return (
     <MainContainer
       className="current-queue-container appear-from-bottom relative h-full! overflow-hidden pb-0!"
       focusable
       onKeyDown={(e) => {
-        if (e.ctrlKey && e.key === 'a') {
+        if (!onlineQueue && (e.ctrlKey || e.metaKey) && e.key === 'a') {
+          e.preventDefault();
           e.stopPropagation();
           selectAllHandler();
         }
       }}
     >
-      {queueInfo && (
+      {
         <>
           <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-2 mb-4 flex items-center justify-between pr-4 text-3xl font-medium">
             {t('currentQueuePage.queue')}
             <div className="other-controls-container float-right flex">
-              <Button
-                key={0}
-                className="more-options-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
-                iconName="more_horiz"
-                isDisabled={currentQueue.length > 0 === false}
-                clickHandler={(e) => {
-                  e.stopPropagation();
-                  const button = e.currentTarget;
-                  const { x, y } = button.getBoundingClientRect();
-                  updateContextMenuData(true, moreOptionsContextMenuItems, x + 10, y + 50);
-                }}
-                tooltipLabel="More Options"
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  updateContextMenuData(true, moreOptionsContextMenuItems, e.pageX, e.pageY);
-                }}
-              />
-              <Button
-                key={1}
-                className="select-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
-                iconName={isMultipleSelectionEnabled ? 'remove_done' : 'checklist'}
-                clickHandler={() => toggleMultipleSelections(!isMultipleSelectionEnabled, 'songs')}
-                isDisabled={currentQueue.length > 0 === false}
-                tooltipLabel={t(`common.${isMultipleSelectionEnabled ? 'unselectAll' : 'select'}`)}
-              />
+              {!useSummary && queueInfo && (
+                <Button
+                  key={0}
+                  className="more-options-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
+                  iconName="more_horiz"
+                  isDisabled={currentQueue.length > 0 === false}
+                  clickHandler={(e) => {
+                    e.stopPropagation();
+                    const button = e.currentTarget;
+                    const { x, y } = button.getBoundingClientRect();
+                    updateContextMenuData(true, moreOptionsContextMenuItems, x + 10, y + 50);
+                  }}
+                  tooltipLabel={t('common.moreOptions')}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    updateContextMenuData(true, moreOptionsContextMenuItems, e.pageX, e.pageY);
+                  }}
+                />
+              )}
+              {!onlineQueue && (
+                <Button
+                  key={1}
+                  className="select-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
+                  iconName={isMultipleSelectionEnabled ? 'remove_done' : 'checklist'}
+                  clickHandler={() =>
+                    toggleMultipleSelections(!isMultipleSelectionEnabled, 'songs')
+                  }
+                  isDisabled={currentQueue.length > 0 === false}
+                  tooltipLabel={t(
+                    `common.${isMultipleSelectionEnabled ? 'unselectAll' : 'select'}`
+                  )}
+                />
+              )}
               <Button
                 key={2}
                 className="select-btn text-sm md:text-lg md:[&>.button-label-text]:hidden md:[&>.icon]:mr-0"
-                iconName={isAutoScrolling ? 'flash_off' : 'flash_on'}
+                iconName={isAutoScrolling ? 'my_location' : 'location_searching'}
+                pressed={isAutoScrolling}
                 clickHandler={() => setIsAutoScrolling((state) => !state)}
                 isDisabled={currentQueue.length > 0 === false}
                 tooltipLabel={t(
@@ -289,7 +336,6 @@ function RouteComponent() {
                 isDisabled={currentQueue.length > 0 === false}
                 clickHandler={() => {
                   updateQueueData(undefined, currentQueue, true);
-                  queryClient.invalidateQueries(songQuery.queue(currentQueue));
 
                   addNewNotifications([
                     {
@@ -321,45 +367,71 @@ function RouteComponent() {
               />
             </div>
           </div>
-          {currentQueue.length > 0 && (
-            <div className="queue-info-container text-font-color-black dark:text-font-color-white mb-6 ml-8 flex items-center">
-              <div className="cover-img-container mr-8">
-                <Img
-                  className={`h-20 w-20 rounded-md shadow-lg ${
-                    queue.metadata?.queueType === 'artist'
-                      ? 'artist-img rounded-full!'
-                      : `${queue.metadata?.queueType}-img`
-                  }`}
-                  src={queueInfo?.onlineArtworkPath}
-                  fallbackSrc={queueInfo?.artworkPath}
-                  loading="eager"
-                  alt="Current Playing Queue Cover"
-                />
-              </div>
-              <div className="queue-info">
-                <div className="queue-type text-sm font-semibold uppercase opacity-50 dark:font-medium">
-                  {queue.metadata?.queueType}
-                </div>
-                <div className="queue-title text-3xl">{queueInfo?.title}</div>
-                <div className="other-info flex text-sm font-light">
-                  <div className="queue-no-of-songs">
-                    {t('common.songWithCount', { count: queuedSongs?.length })}
-                  </div>
-                  <span className="mx-1">&bull;</span>
-                  <div className="queue-duration">
-                    <span>{queueDuration}</span>{' '}
-                    <span>
-                      (
-                      {t('currentQueuePage.durationRemaining', {
-                        duration: completedQueueDuration
-                      })}
-                      )
-                    </span>
-                  </div>
-                </div>
-                {/* <div className="queue-buttons mt-4 flex"></div> */}
-              </div>
+          {useSummary || !queueInfo ? (
+            <div className="queue-summary">
+              <span>{t('common.songWithCount', { count: currentQueue.length })}</span>
+              {incomplete ? (
+                pending ? (
+                  <span role="status">{t('common.loadingData')}</span>
+                ) : (
+                  <button type="button" onClick={retry}>
+                    {t('currentQueuePage.missingDuration')} · {t('common.tryAgain')}
+                  </button>
+                )
+              ) : (
+                <span>
+                  {t('currentQueuePage.durationRemaining', { duration: completedQueueDuration })}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={centerCurrentlyPlayingSong}
+                disabled={!currentQueue.includes(currentSongData.songId)}
+              >
+                {t('currentQueuePage.jump')}
+              </button>
             </div>
+          ) : (
+            currentQueue.length > 0 && (
+              <div className="queue-info-container text-font-color-black dark:text-font-color-white mb-6 ml-8 flex items-center">
+                <div className="cover-img-container mr-8">
+                  <Img
+                    className={`h-20 w-20 rounded-md shadow-lg ${
+                      queue.metadata?.queueType === 'artist'
+                        ? 'artist-img rounded-full!'
+                        : `${queue.metadata?.queueType}-img`
+                    }`}
+                    src={queueInfo?.onlineArtworkPath}
+                    fallbackSrc={queueInfo?.artworkPath}
+                    loading="eager"
+                    alt="Current Playing Queue Cover"
+                  />
+                </div>
+                <div className="queue-info">
+                  <div className="queue-type text-sm font-semibold uppercase opacity-50 dark:font-medium">
+                    {queue.metadata?.queueType}
+                  </div>
+                  <div className="queue-title text-3xl">{queueInfo?.title}</div>
+                  <div className="other-info flex text-sm font-light">
+                    <div className="queue-no-of-songs">
+                      {t('common.songWithCount', { count: queuedSongs?.length })}
+                    </div>
+                    <span className="mx-1">&bull;</span>
+                    <div className="queue-duration">
+                      <span>{queueDuration}</span>{' '}
+                      <span>
+                        (
+                        {t('currentQueuePage.durationRemaining', {
+                          duration: completedQueueDuration
+                        })}
+                        )
+                      </span>
+                    </div>
+                  </div>
+                  {/* <div className="queue-buttons mt-4 flex"></div> */}
+                </div>
+              </div>
+            )
           )}
           <div
             className={`songs-container overflow-auto ${queuedSongs && queuedSongs?.length > 0 ? 'h-full' : 'h-0'}`}
@@ -382,13 +454,16 @@ function RouteComponent() {
                         handlerFunction: () => {
                           updateQueueData(
                             undefined,
-                            currentQueue.filter((id) => id !== clonedSongId)
+                            currentQueue.filter((_, i) => i !== rubric.source.index)
                           );
                           toggleMultipleSelections(false);
                         }
                       };
                       return renderQueueRow({
                         row,
+                        currentIndex,
+                        pending,
+                        playAt: () => updateQueueData(rubric.source.index),
                         index: rubric.source.index,
                         provided,
                         // Clone path keys by songId alone (no index suffix), as before.
@@ -415,15 +490,17 @@ function RouteComponent() {
                         itemContent={(index, row) => {
                           return (
                             <Draggable
-                              draggableId={String(rowSongId(row))}
+                              draggableId={`${rowSongId(row)}-${index}`}
                               index={index}
-                              key={String(rowSongId(row))}
+                              key={`${rowSongId(row)}-${index}`}
                             >
                               {(provided) => {
                                 const { multipleSelections: songIds } = multipleSelectionsData;
                                 const isMultipleSelectionsEnabled =
                                   multipleSelectionsData.selectionType === 'songs' &&
-                                  multipleSelectionsData.multipleSelections.length !== 1;
+                                  multipleSelectionsData.isEnabled &&
+                                  songIds.length > 1 &&
+                                  songIds.includes(rowSongId(row));
 
                                 const songId = rowSongId(row);
 
@@ -433,10 +510,10 @@ function RouteComponent() {
                                   handlerFunction: () => {
                                     updateQueueData(
                                       undefined,
-                                      currentQueue.filter((id) =>
+                                      currentQueue.filter((id, i) =>
                                         isMultipleSelectionsEnabled
                                           ? !songIds.includes(id)
-                                          : id !== songId
+                                          : i !== index
                                       )
                                     );
                                     toggleMultipleSelections(false);
@@ -445,6 +522,9 @@ function RouteComponent() {
 
                                 return renderQueueRow({
                                   row,
+                                  currentIndex,
+                                  pending,
+                                  playAt: () => updateQueueData(index),
                                   index,
                                   provided,
                                   key: `${songId}-${index}`,
@@ -452,8 +532,7 @@ function RouteComponent() {
                                   isIndexingSongs: preferences?.isSongIndexingEnabled ?? false,
                                   localSongExtras: {
                                     selectAllHandler,
-                                    // no need for onPlayClick because the component is in the currentQueuePage
-                                    // onPlayClick={handleSongPlayBtnClick}
+
                                     additionalContextMenuItems: [removeFromQueueItem]
                                   }
                                 });
@@ -473,7 +552,7 @@ function RouteComponent() {
             </div>
           )}
         </>
-      )}
+      }
     </MainContainer>
   );
 }

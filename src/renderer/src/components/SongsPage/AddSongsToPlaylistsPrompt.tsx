@@ -82,40 +82,34 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
 
   const [selectedPlaylistIds, setSelectedPlaylistIds] = useState<number[]>([]);
 
-  const addSongsToPlaylists = useCallback(() => {
-    const selectedPlaylistsData = playlists.filter((playlist) =>
-      selectedPlaylistIds.includes(playlist.playlistId)
-    );
-    const promises = selectedPlaylistsData.map(async (playlist) => {
-      if (playlist.playlistId === SpecialPlaylists.Favorites)
-        // Special ID for Favorites playlist
-        return window.api.playerControls
-          .toggleLikeSongs(songIds, true)
-          .catch((err) => console.error(err));
-      return window.api.playlistsData
-        .addSongsToPlaylist(playlist.playlistId, songIds)
-        .catch((err) => console.error(err));
-    });
-    Promise.all(promises)
-      .then((res) => {
-        console.log(res);
-        return addNewNotifications([
+  const [saving, setSaving] = useState(false);
+  const addSongsToPlaylists = useCallback(async () => {
+    if (saving || !selectedPlaylistIds.length) return;
+    setSaving(true);
+    try {
+      const results = await Promise.allSettled(
+        selectedPlaylistIds.map(async (id) =>
+          id === SpecialPlaylists.Favorites
+            ? window.api.playerControls.toggleLikeSongs(songIds, true)
+            : window.api.playlistsData.addSongsToPlaylist(id, songIds)
+        )
+      );
+      const failed = selectedPlaylistIds.filter((_, index) => results[index].status === 'rejected');
+      if (failed.length) {
+        setSelectedPlaylistIds(failed);
+        addNewNotifications([
           {
-            id: 'songAddedtoPlaylists',
+            id: 'failedPlaylists',
             duration: 5000,
-            iconName: 'playlist_add',
-            content: t('addSongsToPlaylistsPrompt.songsAddedToPlaylists', {
-              count: songIds.length,
-              playlistCount: selectedPlaylistsData.length
-            })
+            iconName: 'error',
+            content: t('addSongsToPlaylistsPrompt.saveFailed', { count: failed.length })
           }
         ]);
-      })
-      .catch((err) => console.error(err))
-      .finally(() => {
-        changePromptMenuData(false);
-      });
-  }, [playlists, songIds, selectedPlaylistIds, addNewNotifications, t, changePromptMenuData]);
+      } else changePromptMenuData(false);
+    } finally {
+      setSaving(false);
+    }
+  }, [saving, songIds, selectedPlaylistIds, addNewNotifications, t, changePromptMenuData]);
 
   const playlistComponents = useMemo(
     () =>
@@ -146,7 +140,7 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
     [playlists, selectedPlaylistIds]
   );
 
-  const noOfSelectedPlaylists = useMemo(() => selectedPlaylistIds.length, [playlists]);
+  const noOfSelectedPlaylists = selectedPlaylistIds.length;
 
   return (
     <>
@@ -163,13 +157,15 @@ const AddSongsToPlaylistsPrompt = (props: AddSongsToPlaylistProp) => {
         </span>
         <div className="buttons-container flex">
           <Button
-            label="Cancel"
+            label={t('common.cancel')}
+            isDisabled={saving}
             iconName="close"
             clickHandler={() => changePromptMenuData(false)}
           />
           <Button
             label={t('song.addToPlaylists')}
             iconName="playlist_add"
+            isDisabled={saving || !noOfSelectedPlaylists}
             clickHandler={addSongsToPlaylists}
             className="bg-background-color-3! text-font-color-black dark:bg-dark-background-color-3! dark:text-font-color-black! px-6"
           />

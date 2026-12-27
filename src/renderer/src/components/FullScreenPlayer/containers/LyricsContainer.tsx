@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { LyricsAnalysisToken } from '../../../../../common/lyricsAnalysis';
 import useLyricsAnalysis from '../../../hooks/useLyricsAnalysis';
+import useManualAnalysis from '../../../hooks/useManualAnalysis';
 import useSkipLyricsLines from '../../../hooks/useSkipLyricsLines';
 import useSongLyrics from '../../../hooks/useSongLyrics';
 import { getLineIdForIndex } from '../../../other/lyricsAnalysisUtils';
@@ -18,6 +19,7 @@ type Props = {
   isPanelOpen?: boolean;
   /** When false, lyric lines render as plain text even where analysis is available. */
   isAnalysisView?: boolean;
+  setIsAnalysisView: (active: boolean) => void;
   onTokenClick: (token: LyricsAnalysisToken, line: LyricsAnalysisLine) => void;
 };
 
@@ -32,8 +34,13 @@ const LyricsContainer = memo((props: Props) => {
     (state) => state.localStorage.preferences.autoAnalyzeLyricsWithAi
   );
 
-  const { setIsLyricsAvailable, selectedToken, isPanelOpen = false, isAnalysisView = true, onTokenClick } =
-    props;
+  const {
+    setIsLyricsAvailable,
+    selectedToken,
+    isPanelOpen = false,
+    isAnalysisView = true,
+    onTokenClick
+  } = props;
   const { t } = useTranslation();
 
   // Reported ahead of the enhancement sequence, exactly where the inline implementation used to
@@ -45,7 +52,10 @@ const LyricsContainer = memo((props: Props) => {
   const { lyrics } = useSongLyrics({ onLyricsLoaded: handleLyricsLoaded });
   useSkipLyricsLines(lyrics);
 
-  const { linesById } = useLyricsAnalysis({
+  const mac = window.api.properties.platform === 'darwin';
+  const manual = useManualAnalysis(mac ? lyrics : null);
+  const legacy = useLyricsAnalysis({
+    isEnabled: !mac,
     songPath: currentSongData.path,
     songTitle: currentSongData.title,
     songArtists: Array.isArray(currentSongData.artists)
@@ -55,6 +65,7 @@ const LyricsContainer = memo((props: Props) => {
     isAutoAnalysisEnabled
   });
 
+  const linesById = mac ? manual.lines : legacy.linesById;
   // Only the raw line/token ids of the selection matter to the rendered lines; keying the memo on
   // the primitives (instead of the selectedToken object) keeps unrelated re-renders of the parent
   // from rebuilding the whole line list, while an actual selection change still does.
@@ -132,7 +143,7 @@ const LyricsContainer = memo((props: Props) => {
   ]);
 
   const lyricsSource = useMemo(() => {
-    if (lyrics && lyrics?.lyrics) {
+    if (lyrics?.lyrics && lyrics.source) {
       const { source, link } = lyrics;
 
       return (
@@ -140,7 +151,7 @@ const LyricsContainer = memo((props: Props) => {
           source={source}
           copyright={lyrics.lyrics.copyright}
           link={link}
-          className="items-start! text-left! mt-4!"
+          className="mt-4! items-start! text-left!"
         />
       );
     }
@@ -148,45 +159,96 @@ const LyricsContainer = memo((props: Props) => {
   }, [lyrics]);
 
   return (
-    <div
-      className="mini-player-lyrics-container appear-from-bottom min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-20 transition-[filter] delay-200 select-none"
-      id="miniPlayerLyricsContainer"
-    >
-      {lyricsComponents.length > 0 && lyrics && lyrics.lyrics.isSynced && (
-        // `min-w-*` plus `pl-*` keeps a guaranteed gutter from the window edge at ANY size —
-        // narrow windows used to push the lyric text flush against x=0. `min-w-0` lets the inner
-        // max-width actually shrink so the padding always survives. The centered block (panel open)
-        // uses padding-based symmetry: its max-width includes the gutters, so the text column sits
-        // equidistant from the lyrics column's both edges instead of leaving one side wide open.
-        <div className="min-w-0 w-full pl-10 pr-10">
-          {isPanelOpen ? (
-            <div className="mx-auto w-full max-w-[60rem]">
-              {lyricsComponents}
-              {lyricsSource}
+    <>
+      {mac && lyricsComponents.length > 0 && (
+        <div className="lyric-tools">
+          <div className="lyric-modes" role="group" aria-label={t('common.lyrics')}>
+            <button
+              type="button"
+              aria-pressed={!isAnalysisView}
+              onClick={() => props.setIsAnalysisView(false)}
+            >
+              {t('lyricsAnalysis.manual.original')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={isAnalysisView}
+              disabled={!manual.available}
+              title={t(
+                manual.available
+                  ? 'lyricsAnalysis.manual.explain'
+                  : 'lyricsAnalysis.manual.unsynced'
+              )}
+              onClick={() => {
+                props.setIsAnalysisView(true);
+                manual.open();
+              }}
+            >
+              <span className="material-icons-round" aria-hidden>
+                auto_awesome
+              </span>
+              {t('lyricsAnalysis.manual.ai')}
+            </button>
+          </div>
+          {isAnalysisView && (
+            <div className="manual-progress" role="status">
+              {manual.label}
+              {manual.needsSetup && (
+                <button type="button" onClick={manual.configure}>
+                  {t('lyricsAnalysis.manual.configure')}
+                </button>
+              )}
+              {manual.canResume && (
+                <button type="button" onClick={manual.resume}>
+                  {t('lyricsAnalysis.manual.resume')}
+                </button>
+              )}
             </div>
-          ) : (
-            <>
-              {lyricsComponents}
-              {lyricsSource}
-            </>
           )}
         </div>
       )}
-      {lyrics && !lyrics.lyrics.isSynced && (
-        <div className="text-font-color-highlight flex h-full w-full flex-col justify-center text-2xl opacity-50">
-          <span className="material-icons-round-outlined mb-2 text-5xl">brightness_alert</span>
-          {t('lyricsPage.noSyncedLyrics')}
-          <p className="mt-4 text-base">{t('lyricsPage.noSyncedLyricsDescription')}</p>
-        </div>
-      )}
-      {lyrics === undefined && (
-        <div className="text-font-color-highlight flex h-full w-full flex-col justify-center text-2xl opacity-50">
-          <span className="material-icons-round-outlined mb-2 text-5xl">brightness_alert</span>
-          <p>{t('lyricsPage.noLyrics')}</p>
-          <p className="mt-4 text-base">{t('lyricsPage.noLyricsDescription')}</p>
-        </div>
-      )}
-    </div>
+      <div
+        className="mini-player-lyrics-container appear-from-bottom min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-20 transition-[filter] delay-200 select-none"
+        id="miniPlayerLyricsContainer"
+        data-empty={lyrics !== null && lyricsComponents.length === 0}
+      >
+        {lyricsComponents.length > 0 &&
+          lyrics && (
+            // `min-w-*` plus `pl-*` keeps a guaranteed gutter from the window edge at ANY size —
+            // narrow windows used to push the lyric text flush against x=0. `min-w-0` lets the inner
+            // max-width actually shrink so the padding always survives. The centered block (panel open)
+            // uses padding-based symmetry: its max-width includes the gutters, so the text column sits
+            // equidistant from the lyrics column's both edges instead of leaving one side wide open.
+            <div className="w-full min-w-0 pr-10 pl-10">
+              {isPanelOpen ? (
+                <div className="mx-auto w-full max-w-[60rem]">
+                  {lyricsComponents}
+                  {lyricsSource}
+                </div>
+              ) : (
+                <>
+                  {lyricsComponents}
+                  {lyricsSource}
+                </>
+              )}
+            </div>
+          )}
+        {lyrics && !lyricsComponents.length && (
+          <div className="text-font-color-highlight flex h-full w-full flex-col justify-center text-2xl opacity-50">
+            <span className="material-icons-round-outlined mb-2 text-5xl">brightness_alert</span>
+            {t('lyricsPage.noSyncedLyrics')}
+            <p className="mt-4 text-base">{t('lyricsPage.noSyncedLyricsDescription')}</p>
+          </div>
+        )}
+        {lyrics === undefined && (
+          <div className="text-font-color-highlight flex h-full w-full flex-col justify-center text-2xl opacity-50">
+            <span className="material-icons-round-outlined mb-2 text-5xl">brightness_alert</span>
+            <p>{t('lyricsPage.noLyrics')}</p>
+            <p className="mt-4 text-base">{t('lyricsPage.noLyricsDescription')}</p>
+          </div>
+        )}
+      </div>
+    </>
   );
 });
 

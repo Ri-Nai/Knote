@@ -7,6 +7,7 @@ import NavLink from '@renderer/components/NavLink';
 import { Playlist } from '@renderer/components/PlaylistsPage/Playlist';
 import { playlistSortOptions } from '@renderer/components/PlaylistsPage/PlaylistOptions';
 import SecondaryContainer from '@renderer/components/SecondaryContainer';
+import MacSidebarIcon from '@renderer/components/Sidebar/MacSidebarIcon';
 import VirtualizedGrid from '@renderer/components/VirtualizedGrid';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
 import useSelectAllHandler from '@renderer/hooks/useSelectAllHandler';
@@ -223,7 +224,7 @@ function PlaylistsPage() {
                           src={favoritesPlaylistCoverImage}
                           className="aspect-square h-full w-auto rounded-lg"
                         />
-                        <span className="text-xl">Favorites</span>
+                        <span className="text-xl">{t('sideBar.starred')}</span>
                       </NavLink>
                       <NavLink
                         to="/main-player/playlists/history"
@@ -233,7 +234,7 @@ function PlaylistsPage() {
                           src={historyPlaylistCoverImage}
                           className="aspect-square h-full w-auto rounded-lg"
                         />
-                        <span className="text-xl">History</span>
+                        <span className="text-xl">{t('sideBar.recent')}</span>
                       </NavLink>
                     </div>
                   </SecondaryContainer>
@@ -256,8 +257,21 @@ function PlaylistsPage() {
         )}
         {playlists.length === 0 && (
           <div className="no-playlists-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
-            <Img src={NoPlaylistsImage} alt="" className="mb-8 w-60" />
-            <span>{t('playlistsPage.empty')}</span>
+            {window.api.properties.platform === 'darwin' ? (
+              <section className="playlist-empty">
+                <MacSidebarIcon name="queue_music" />
+                <h2>{t('playlistsPage.empty')}</h2>
+                <Button
+                  label={t('playlistsPage.createNewPlaylist')}
+                  clickHandler={createNewPlaylist}
+                />
+              </section>
+            ) : (
+              <>
+                <Img src={NoPlaylistsImage} alt="" className="mb-8 w-60" />
+                <span>{t('playlistsPage.empty')}</span>
+              </>
+            )}
           </div>
         )}
       </>

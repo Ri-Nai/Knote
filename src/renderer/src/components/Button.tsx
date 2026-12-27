@@ -21,6 +21,7 @@ export interface ButtonProps {
     setIsDisabled: (state: boolean) => void,
     setIsPending: (state: boolean) => void
   ) => void;
+  pressed?: boolean;
   isDisabled?: boolean;
   isVisible?: boolean;
   tooltipLabel?: string;
@@ -70,6 +71,7 @@ const Button = memo((props: ButtonProps) => {
       return iconNames.map((name, index) => {
         return (
           <span
+            aria-hidden={!!(tooltipLabel || label)}
             key={name}
             className={`material-icons-round icon relative flex items-center justify-center text-lg !leading-none ${
               label && iconNames.length - 1 === index && 'mr-3'
@@ -81,7 +83,7 @@ const Button = memo((props: ButtonProps) => {
       });
     }
     return [];
-  }, [iconClassName, iconName, isButtonDisabled, isStatusPending, label]);
+  }, [iconClassName, iconName, isButtonDisabled, isStatusPending, label, tooltipLabel]);
 
   return (
     <button
@@ -100,6 +102,9 @@ const Button = memo((props: ButtonProps) => {
           clickHandler(e, updateIsDisabled, updateIsPending);
         }
       }}
+      aria-label={label || tooltipLabel || undefined}
+      aria-busy={isStatusPending || undefined}
+      aria-pressed={props.pressed}
       title={tooltipLabel || label}
       disabled={isButtonDisabled}
       onContextMenu={onContextMenu}

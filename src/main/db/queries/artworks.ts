@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, sql, type SQLWrapper } from 'drizzle-orm';
 
 import { db } from '../db';
 import {
@@ -132,4 +132,34 @@ export const getArtworkIdsOfSong = async (songId: number, trx: DB | DBTransactio
     .where(eq(artworksSongs.songId, songId));
 
   return data;
+};
+
+// Remove only covers actually detached here. A playlist, album, artist or a second
+// song can still own the same image. Run under the caller's deletion transaction.
+export const detachSongArtworks = async (songIds: number[] | SQLWrapper, trx: DBTransaction) => {
+  const links = await trx
+    .delete(artworksSongs)
+    .where(inArray(artworksSongs.songId, songIds))
+    .returning({ id: artworksSongs.artworkId });
+  if (!links.length) return;
+
+  const ids = [...new Set(links.map((link) => link.id))];
+  const sources = [
+    artworksSongs,
+    albumsArtworks,
+    artistsArtworks,
+    artworksGenres,
+    artworksPlaylists
+  ];
+  const unused = sources.map((source) =>
+    notExists(
+      trx.select({ id: source.artworkId }).from(source).where(eq(source.artworkId, artworks.id))
+    )
+  );
+  // Leave room under PostgreSQL's parameter limit for large libraries.
+  for (let offset = 0; offset < ids.length; offset += 10000) {
+    await trx
+      .delete(artworks)
+      .where(and(inArray(artworks.id, ids.slice(offset, offset + 10000)), ...unused));
+  }
 };

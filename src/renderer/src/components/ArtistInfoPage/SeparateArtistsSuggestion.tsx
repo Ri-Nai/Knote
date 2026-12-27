@@ -72,7 +72,11 @@ const SeparateArtistsSuggestion = (props: Props) => {
       setIsDisabled(true);
       setIsPending(true);
 
-      if (artistId === undefined) return;
+      if (artistId === undefined) {
+        setIsDisabled(false);
+        setIsPending(false);
+        return;
+      }
 
       window.api.suggestions
         .resolveSeparateArtists(artistId, separatedArtistsNames)
@@ -104,6 +108,7 @@ const SeparateArtistsSuggestion = (props: Props) => {
     [
       addNewNotifications,
       artistId,
+      navigate,
       currentSongData.songId,
       separatedArtistsNames,
       t,

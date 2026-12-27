@@ -1,7 +1,6 @@
-import { store } from '@renderer/store/store';
+import { dispatch, store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
-/* eslint-disable jsx-a11y/click-events-have-key-events */
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import ContextMenuDataItem from './ContextMenuDataItem';
 import ContextMenuItem from './ContextMenuItem';
@@ -11,48 +10,34 @@ const ContextMenu = memo(() => {
 
   const { isVisible, menuItems, data } = contextMenuData;
 
-  const contextMenuRef = useRef(null as null | HTMLDivElement);
-  const [dimensions, setDimensions] = useState({
-    width: 0,
-    height: 0,
-    positionX: 0,
-    positionY: 0,
-    transformOrigin: 'top left'
-  });
-
-  const contextMenuStyles: CSSProperties = {};
-  contextMenuStyles['--position-x'] = `${dimensions.positionX}px`;
-  contextMenuStyles['--position-y'] = `${dimensions.positionY}px`;
-  contextMenuStyles['--transform-origin'] = `${dimensions.transformOrigin}`;
+  const contextMenuRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [dimensions, setDimensions] = useState({ left: 0, top: 0, transformOrigin: 'top left' });
 
   useLayoutEffect(() => {
+    const menu = contextMenuRef.current;
+    if (!isVisible || !menu) return;
     const { pageX, pageY } = contextMenuData;
-
-    if (contextMenuRef.current) {
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-      const menuHeight = contextMenuRef.current.clientHeight;
-      const menuWidth = contextMenuRef.current.clientWidth;
-      // console.log('viewportHeight', viewportHeight, 'viewportWidth', viewportWidth, 'menuHeight', menuHeight, 'menuWidth', menuWidth, 'pageX', pageX, 'pageY', pageY);
-
+    const position = () => {
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      const flipX = pageX + width > window.innerWidth - 6;
+      const flipY = pageY + height > window.innerHeight - 6;
       setDimensions({
-        width: menuWidth,
-        height: menuHeight,
-        positionX: pageX + menuWidth > viewportWidth ? pageX - menuWidth : pageX,
-        positionY:
-          pageY + menuHeight > viewportHeight
-            ? pageY -
-              menuHeight +
-              // ? 40px get added to stop the context menu from reaching the title-bar.
-              // ? Height of the title bar is  40px (2.5rem).
-              (pageY - menuHeight > 40 ? 0 : Math.abs(pageY - menuHeight) + 40)
-            : pageY,
-        transformOrigin: `${
-          pageY + menuHeight > viewportHeight ? 'bottom' : 'top'
-        } ${pageX + menuWidth > viewportWidth ? 'right' : 'left'}`
+        left: Math.max(6, Math.min(pageX - (flipX ? width : 0), window.innerWidth - width - 6)),
+        top: Math.max(6, Math.min(pageY - (flipY ? height : 0), window.innerHeight - height - 6)),
+        transformOrigin: `${flipY ? 'bottom' : 'top'} ${flipX ? 'right' : 'left'}`
       });
+    };
+    position();
+    if (document.activeElement instanceof HTMLElement && !menu.contains(document.activeElement)) {
+      opener.current = document.activeElement;
     }
-  }, [contextMenuData]);
+    menu.scrollTop = 0;
+    menu.querySelector<HTMLElement>('[role=menuitem]:enabled')?.focus({ preventScroll: true });
+    window.addEventListener('resize', position);
+    return () => window.removeEventListener('resize', position);
+  }, [contextMenuData, isVisible]);
 
   const contextMenuItems = useMemo(
     () =>
@@ -69,7 +54,7 @@ const ContextMenu = memo(() => {
             );
           return (
             <ContextMenuItem
-              key={menuItem.label}
+              key={index}
               label={menuItem.label}
               iconName={menuItem.iconName}
               iconClassName={menuItem.iconClassName}
@@ -79,22 +64,36 @@ const ContextMenu = memo(() => {
         }),
     [menuItems]
   );
+  if (!isVisible) return null;
   return (
     <div
-      className={`context-menu invisible scale-75 opacity-0 ${
-        isVisible ? 'visible! scale-100! opacity-100!' : ''
-      } ${
-        !data && 'pt-2'
-      } bg-context-menu-background/90 text-font-color-black dark:bg-dark-context-menu-background/90 dark:text-font-color-white absolute z-50 h-fit w-fit min-w-[15rem] origin-top-left overflow-hidden overflow-y-auto rounded-lg pt-1 pb-1 shadow-[10px_0px_53px_0px_rgba(0,0,0,0.22)] backdrop-blur-md transition-[opacity,scale,transform,visibility,width,height]!`}
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        top: dimensions.positionY,
-        left: dimensions.positionX,
-        // transform: `translate(${dimensions.positionX}px,${dimensions.positionY}px)`,
-        transformOrigin: dimensions.transformOrigin
-      }}
+      className="context-menu bg-context-menu-background/95 text-font-color-black dark:bg-dark-context-menu-background/95 dark:text-font-color-white absolute z-50 h-fit w-fit min-w-[15rem] overflow-y-auto rounded-lg py-1 shadow-xl"
+      style={{ ...dimensions, maxHeight: 'calc(100vh - 12px)', maxWidth: 'calc(100vw - 12px)' }}
       ref={contextMenuRef}
-      tabIndex={isVisible ? 0 : -1}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        const { key } = event;
+        if (key === 'Escape' || key === 'Tab') {
+          if (key === 'Escape') event.preventDefault();
+          dispatch({ type: 'CONTEXT_MENU_VISIBILITY_CHANGE', data: false });
+          opener.current?.focus({ preventScroll: true });
+          return;
+        }
+        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+        event.preventDefault();
+        const items = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:enabled')
+        );
+        const index = items.findIndex((item) => item === document.activeElement);
+        const next =
+          key === 'Home'
+            ? 0
+            : key === 'End'
+              ? items.length - 1
+              : (index + (key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items[next]?.focus({ preventScroll: true });
+        items[next]?.scrollIntoView({ block: 'nearest' });
+      }}
       role="menu"
     >
       {data && <ContextMenuDataItem data={data} />}

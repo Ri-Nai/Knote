@@ -41,18 +41,32 @@ export default function SpecialPlaylistCard({
     [label, artworkPath]
   );
 
+  const background =
+    window.api.properties.platform === 'darwin'
+      ? ''
+      : 'bg-background-color-2/70 hover:bg-background-color-2! dark:bg-dark-background-color-2/70 dark:hover:bg-dark-background-color-2!';
   return (
     <NavLink
       to={to}
-      className={`bg-background-color-2/70 hover:bg-background-color-2! dark:bg-dark-background-color-2/70 dark:hover:bg-dark-background-color-2! text-font-color dark:text-dark-font-color flex h-24 min-w-60 items-center gap-4 rounded-xl px-4 py-4 ${className}`}
+      className={`${background} text-font-color dark:text-dark-font-color relative isolate flex h-24 w-full min-w-0 items-center gap-4 overflow-hidden rounded-2xl px-3 py-3 ${className}`}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
         updateContextMenuData(true, contextMenus, e.pageX, e.pageY, contextMenuItemData);
       }}
     >
-      <Img src={artworkPath} className="aspect-square h-full w-auto rounded-lg" />
-      <span className="text-xl">{label}</span>
+      {window.api.properties.platform !== 'darwin' && (
+        <Img
+          src={artworkPath}
+          className="absolute! -left-10 -z-10 w-48 blur-3xl brightness-75"
+          enableImgFadeIns={false}
+        />
+      )}
+      <Img src={artworkPath} className="aspect-square h-full w-auto rounded-xl shadow-sm" />
+      <span className="truncate text-lg font-semibold">{label}</span>
+      <span aria-hidden className="material-icons-round-outlined mr-2 ml-auto text-2xl opacity-60">
+        chevron_right
+      </span>
     </NavLink>
   );
 }

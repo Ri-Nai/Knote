@@ -88,7 +88,8 @@ describe('callNetease', () => {
 
     expect(patchNeteaseSession).toHaveBeenCalledWith(
       ['MUSIC_U=renewed; Path=/', '__csrf=fresh; Path=/'],
-      {}
+      {},
+      { session: 'session-uv' }
     );
   });
 

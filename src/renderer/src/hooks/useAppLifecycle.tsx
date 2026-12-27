@@ -1,9 +1,7 @@
-import { tryDecodeNeteaseSongId } from '@common/netease';
 import PlayerQueue from '@renderer/other/playerQueue';
 import { useEffect } from 'react';
 
 import type AudioPlayer from '../other/player';
-import { buildNeteasePlayerSongData } from '../other/neteasePlayback';
 import { dispatch, store } from '../store/store';
 import storage from '../utils/localStorage';
 
@@ -35,9 +33,6 @@ export interface AppLifecycleDependencies {
     queueId?: string,
     startPlaying?: boolean
   ) => void;
-
-  /** Change up next song data */
-  changeUpNextSongData: (upNextSongData?: AudioPlayerData) => void;
 
   /** Manage playback errors */
   managePlaybackErrors: (error: unknown) => void;
@@ -109,7 +104,6 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
     playSongFromUnknownSource,
     playSong,
     createQueue,
-    changeUpNextSongData,
     managePlaybackErrors,
     toggleSongPlayback,
     handleSkipBackwardClick,
@@ -126,17 +120,10 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
 
   useEffect(() => {
     // LOCAL STORAGE
-    const { playback, preferences, queue } = storage.getAllItems();
-
-    // Navigate to default page on startup if needed
-    if (
-      playback?.currentSong?.songId &&
-      preferences?.defaultPageOnStartUp &&
-      window.location.pathname !== `/main-player/${preferences.defaultPageOnStartUp}`
-    ) {
-      // TODO: Implement default page navigation
-      // navigate(preferences.defaultPageOnStartUp);
-    }
+    const { playback, queue } = storage.getAllItems();
+    let active = true;
+    const initialSource =
+      playerInstance instanceof HTMLAudioElement ? undefined : playerInstance.sourceVersion;
 
     // Restore playback state
     toggleShuffling(playback?.isShuffling);
@@ -146,14 +133,17 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
     window.api.audioLibraryControls
       .checkForStartUpSongs()
       .then((startUpSongData) => {
+        if (
+          !active ||
+          (!(playerInstance instanceof HTMLAudioElement) &&
+            playerInstance.sourceVersion !== initialSource)
+        )
+          return;
         if (startUpSongData) {
           playSongFromUnknownSource(startUpSongData, true);
         } else if (playback?.currentSong?.songId) {
           // Resume previous song
           playSong(playback.currentSong.songId, false);
-
-          const currSongPosition = Number(playback.currentSong.stoppedPosition);
-          player.currentTime = currSongPosition;
         }
         return undefined;
       })
@@ -173,7 +163,7 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
       window.api.audioLibraryControls
         .getAllSongs()
         .then((audioData) => {
-          if (!audioData) return undefined;
+          if (!active || !audioData || !playerQueue.isEmpty) return undefined;
           createQueue(
             audioData.data.map((song) => song.songId),
             'songs'
@@ -183,41 +173,13 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
         .catch((err) => console.error(err));
     }
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Setup player queue event listeners
-  useEffect(() => {
-    // Note: localStorage queue persistence is now handled by queueSingleton.ts
-    // to avoid duplicate writes on every queue/position change
-
-    // Update up next song when position changes
-    const unsubscribeUpNext = playerQueue.on('positionChange', async () => {
-      const nextSongId = playerQueue.nextSongId;
-      if (nextSongId) {
-        try {
-          // NetEase sentinels must not hit the songs DB (the negative id overflows its integer
-          // column); resolve their player data from the NetEase API instead.
-          const neteaseId = tryDecodeNeteaseSongId(nextSongId);
-          const songData = neteaseId
-            ? await buildNeteasePlayerSongData(neteaseId)
-            : await window.api.audioLibraryControls.getSong(nextSongId);
-          if (songData) changeUpNextSongData(songData);
-        } catch (err) {
-          console.error('Failed to fetch up next song:', err);
-        }
-      } else {
-        changeUpNextSongData(undefined);
-      }
-    });
-
-    // Cleanup
     return () => {
-      unsubscribeUpNext();
+      active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Setup player queue event listeners
   // Setup player event listeners for error, play, pause, and quit events
   useEffect(() => {
     const handlePlayerErrorEvent = (err: unknown) => managePlaybackErrors(err);
@@ -262,7 +224,10 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
       storage.playback.setCurrentSongOptions('stoppedPosition', player.currentTime);
     };
     const playSongIfPlayable = () => {
-      if (refStartPlay.current) toggleSongPlayback(true);
+      if (refStartPlay.current) {
+        refStartPlay.current = false;
+        toggleSongPlayback(true);
+      }
     };
     // Note: 'ended' event is now handled entirely by AudioPlayer.handleSongEnd()
     // which automatically moves to the next song and resumes playback
@@ -283,7 +248,7 @@ export function useAppLifecycle(dependencies: AppLifecycleDependencies): void {
   // Setup IPC control listeners from main process
   useEffect(() => {
     const handleToggleSongPlayback = () => toggleSongPlayback();
-    const handleSkipForwardClickListener = () => handleSkipForwardClick('PLAYER_SKIP');
+    const handleSkipForwardClickListener = () => handleSkipForwardClick('USER_SKIP');
     const handlePlaySongFromUnknownSource = (_: unknown, data: AudioPlayerData) =>
       playSongFromUnknownSource(data, true);
 

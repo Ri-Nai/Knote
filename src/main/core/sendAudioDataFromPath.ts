@@ -1,3 +1,4 @@
+import { localMediaUrl } from '../utils/mediaRequest';
 import path from 'path';
 
 import { getSongIdFromSongPath } from '@main/db/queries/songs';
@@ -10,17 +11,6 @@ import logger from '../logger';
 import { sendMessageToRenderer, addToSongsOutsideLibraryData } from '../main';
 import { createTempArtwork } from '../other/artworks';
 import sendAudioData, { parseArtworkDataForAudioPlayerData } from './sendAudioData';
-
-const toKnoteLocalFileUrl = (filePath: string) => {
-  const normalizedPath = filePath.replaceAll('\\', '/').replace(/^\/+/, '');
-  const encodedPath = normalizedPath
-    .split('/')
-    .filter(Boolean)
-    .map((segment) => encodeURIComponent(segment).replace(/%3A/gi, ':'))
-    .join('/');
-
-  return `${DEFAULT_FILE_URL}${encodedPath}`;
-};
 
 const sendAudioDataFromPath = async (songPath: string): Promise<AudioPlayerData> => {
   logger.debug(`Parsing song data from path`, { songPath });
@@ -65,7 +55,7 @@ const sendAudioDataFromPath = async (songPath: string): Promise<AudioPlayerData>
           duration: (file.properties.durationMilliseconds ?? 0) / 1000,
           artwork: parseArtworkDataForAudioPlayerData(artworkData),
           artworkPath: tempArtworkPath,
-          path: toKnoteLocalFileUrl(songPath),
+          path: localMediaUrl(songPath),
           songId: Math.floor(Math.random() * 1000000),
           isAFavorite: false,
           isKnownSource: false,

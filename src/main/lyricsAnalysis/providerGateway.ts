@@ -1,3 +1,4 @@
+import { normalizeLyricsProviderURL } from '../../common/lyricsProviderURL';
 import OpenAI, { APIError } from 'openai';
 
 import {
@@ -55,18 +56,9 @@ const retryAfterMsFromError = (error: unknown): number | undefined => {
 };
 
 const normalizeBaseURL = (value: string) => {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return '';
-
-  const withScheme = /^[a-z][a-z\d+\-.]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-
-  try {
-    const url = new URL(withScheme);
-    const pathname = url.pathname.replace(/\/+$/, '');
-    return `${url.origin}${pathname === '/' ? '' : pathname}`;
-  } catch {
-    return trimmed.replace(/\/+$/, '');
-  }
+  const endpoint = normalizeLyricsProviderURL(value);
+  if (!endpoint) throw new Error('Invalid provider URL. Use HTTPS or a local HTTP server.');
+  return endpoint;
 };
 
 export const createClient = (config: LyricsAnalysisProviderConfig) =>
@@ -76,6 +68,8 @@ export const createClient = (config: LyricsAnalysisProviderConfig) =>
     // Retries belong to the AIMD window, which owns back-off (Retry-After cooldowns, shrinking
     // concurrency). The SDK retrying silently underneath would multiply wire traffic against a
     // rate-limited endpoint and corrupt the window's view of what the endpoint tolerated.
+    // A redirect may forward a POST body containing the entire lyrics to another host.
+    fetchOptions: { redirect: 'error' },
     maxRetries: 0
   });
 
@@ -137,6 +131,8 @@ export const refusesResponseFormat = (error: unknown): boolean => {
 };
 
 export interface AnalyzeLyricsOptions {
+  /** Explicit runs leave gaps for a user-initiated resume, never a retry or repair wave. */
+  manualOnly?: boolean;
   config: LyricsAnalysisProviderConfig;
   uiLanguage: string;
   songTitle: string;
@@ -319,7 +315,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
     };
 
     try {
-      await readStream(true);
+      await readStream(!skipResponseFormat);
     } catch (error) {
       if (signal?.aborted) throw error;
 
@@ -327,8 +323,11 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
       // caller persists the refusal so later sessions skip the field from the start). The system
       // prompt still tells the model exactly what shape to emit, so nothing else changes.
       if (refusesResponseFormat(error) && !skipResponseFormat) {
+        if (options.manualOnly) {
+          onFormatRefused();
+          throw error;
+        }
         logWorkerWarning('Endpoint refused response_format; retrying without it.', {
-          baseURL: config.baseURL,
           modelId: config.modelId,
           status: error instanceof APIError ? error.status : undefined
         });
@@ -492,7 +491,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
       return await pooledStreamPass(input);
     } catch (error) {
       const retryable = !signal?.aborted && (isThrottlingError(error) || error instanceof AnalysisOutputError);
-      if (!retryable) throw error;
+      if (options.manualOnly || !retryable) throw error;
       logWorkerWarning('Batch failed with a retryable error; retrying once.', {
         batchIndex: input.batchIndex,
         passKind: input.passKind,
@@ -553,7 +552,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
       // reasoning model that burns its whole budget thinking says nothing about endpoint
       // congestion, so the window neither shrinks nor cools — the batch-level retry (and the
       // repair queue) own the recovery.
-      if (signal?.aborted || (!isThrottlingError(error) && !(error instanceof AnalysisOutputError))) {
+      if (options.manualOnly || signal?.aborted || (!isThrottlingError(error) && !(error instanceof AnalysisOutputError))) {
         fatalFailure ??= error;
       } else if (isThrottlingError(error)) {
         window.onThrottled(retryAfterMsFromError(error));
@@ -587,7 +586,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
         passKind: 'first'
       });
     } catch (error) {
-      if (signal?.aborted || !(error instanceof AnalysisOutputError)) throw error;
+      if (options.manualOnly || signal?.aborted || !(error instanceof AnalysisOutputError)) throw error;
       for (const line of batch) firstPassFailures.set(line.lineId, 'missing-line');
       return;
     }
@@ -599,7 +598,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
   // (auth, abort) instead stops unstarted batches: there is no point paying for calls that will
   // fail identically. Either way the FIRST submission-order error is re-thrown, the same outcome
   // the serial loop propagated, with deterministic error identity for tests and callers.
-  const firstPassOutcome = await runWithConcurrency(firstPassTasks, () => window.value, () =>
+  const firstPassOutcome = await runWithConcurrency(firstPassTasks, () => options.manualOnly ? 1 : window.value, () =>
     fatalFailure !== undefined
   );
   const firstErrorIndex = [...firstPassOutcome.errors.keys()].sort((a, b) => a - b)[0];
@@ -607,7 +606,7 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
     throw firstPassOutcome.errors.get(firstErrorIndex);
   }
 
-  if (firstPassFailures.size > 0 && !signal?.aborted) {
+  if (!options.manualOnly && firstPassFailures.size > 0 && !signal?.aborted) {
     // One repair wave: chunk the targets, run every batch (each with its own retry), emit one
     // telemetry event per batch. Returns the number of targets still missing after the wave, so
     // the caller can decide whether a second wave is worth its wire cost. Targets carry the
@@ -716,6 +715,14 @@ export const analyzeLyrics = async (options: AnalyzeLyricsOptions) => {
 };
 
 
+// Only trust explicit error codes. A bare 429 can mean either throttling or exhausted credit.
+const providerLimitReason = (error: APIError): LyricsAnalysisProviderTestResult['limitReason'] => {
+  const codes = [error.code, error.type];
+  if (codes.includes('insufficient_quota')) return 'quota';
+  if (codes.includes('rate_limit_exceeded')) return 'rate';
+  return undefined;
+};
+
 export interface TestProviderOptions {
   baseURL: string;
   modelId: string;
@@ -741,15 +748,20 @@ export const testLyricsAnalysisProvider = async (
     return { ok: false, message: 'API key is empty.', latencyMs: 0, errorCode: 'authFailed' };
 
   try {
-    const client = createClient({ ...options, baseURL: normalizeBaseURL(options.baseURL) });
+    const baseURL = normalizeBaseURL(options.baseURL);
+    const client = createClient({ ...options, baseURL });
+    // Keep the short diagnostic response budget for actual content. This option
+    // is specific to DeepSeek and must not be sent to other OpenAI-compatible hosts.
+    const directDeepSeek = baseURL === 'https://api.deepseek.com' || baseURL === 'https://api.deepseek.com/v1';
     const completion = await client.chat.completions.create(
       {
         model: options.modelId || LYRICS_ANALYSIS_DEFAULT_MODEL_ID,
         messages: [{ role: 'user', content: 'Reply with the single word: ok' }],
         max_tokens: 16,
+        ...(directDeepSeek ? { thinking: { type: 'disabled' } } : {}),
         temperature: 0
       },
-      { signal: options.signal }
+      { signal: options.signal, timeout: 20_000 }
     );
 
     const text = completion.choices[0]?.message?.content?.trim() ?? '';
@@ -770,6 +782,12 @@ export const testLyricsAnalysisProvider = async (
       ok: false,
       message: mapped.message,
       statusCode: mapped.statusCode,
+      ...(error instanceof APIError && error.status === 429
+        ? {
+            limitReason: providerLimitReason(error),
+            retryAfterMs: retryAfterMsFromError(error)
+          }
+        : {}),
       latencyMs: Date.now() - startedAt,
       errorCode: mapped.code
     };

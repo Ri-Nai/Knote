@@ -5,6 +5,7 @@ const likeUnlikeSong = vi.fn();
 vi.mock('../../../../../src/renderer/src/index', () => ({
   queryClient: {
     fetchQuery: vi.fn(async () => [101, 205]),
+    setQueryData: vi.fn(),
     invalidateQueries: vi.fn()
   }
 }));
@@ -39,6 +40,20 @@ describe('neteaseLikes', () => {
     resetNeteaseLikes();
     likeUnlikeSong.mockReset();
     likeUnlikeSong.mockResolvedValue(true);
+  });
+
+  test('logout drops late loads and pending rollbacks', async () => {
+    const pending = ensureNeteaseLikes(1);
+    resetNeteaseLikes();
+    await pending;
+    expect(isNeteaseSongLiked(-102)).toBe(false);
+    await ensureNeteaseLikes(1);
+    likeUnlikeSong.mockRejectedValueOnce(new Error('offline'));
+    const toggle = setNeteaseSongLiked(-102, false);
+    resetNeteaseLikes();
+    await expect(toggle).rejects.toThrow('offline');
+    await ensureNeteaseLikes(2);
+    expect(isNeteaseSongLiked(-102)).toBe(true);
   });
 
   test('consults the liked-ids cache for a song in the encoded id space', async () => {

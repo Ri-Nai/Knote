@@ -38,13 +38,17 @@ Knote (知音 — "the one who truly understands your music") builds on the Nora
 - Per-word (token) analysis: meaning, part of speech, grammatical function — click any word in the lyrics
 - Multi-language pronunciation: Japanese romaji & kana, Korean RR, Chinese pinyin, English IPA (US)
 - Human romanization references (e.g. NetEase romalrc) anchor pronunciation and word boundaries
-- Results cached per song, chorus lines reused across songs; auto-analyze-while-playing can be toggled off
+- Per-song caching. The macOS preview opens original lyrics by default and starts analysis only on request.
 - Fullscreen "word panel": select any token for its full study card
 
 **🎧 Online sources**
 
 - NetEase Cloud Music sign-in: search, playback, liked songs
 - Quality selection; lyrics (including word-level YRC) matched automatically
+
+## macOS preview
+
+Run `pnpm run build:mac-preview` in the local working tree for the Apple Silicon preview. It has a separate data directory from the regular app. Upstream releases and screenshots do not include unpublished changes. See the [preview guide](docs/mac-preview.md) for testing instructions.
 
 ## 📥 Download
 
@@ -104,7 +108,7 @@ pnpm install
 Launch in development mode
 
 ```bash
-pnpm start
+pnpm dev
 ```
 
 > [!TIP]

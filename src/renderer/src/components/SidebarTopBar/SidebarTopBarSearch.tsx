@@ -28,12 +28,12 @@ const SidebarTopBarSearch = ({ search }: SidebarTopBarSearchProps) => {
   };
 
   return (
-    <div className="bg-background-color-2 dark:bg-dark-background-color-2 flex h-11 w-full max-w-4xl grow items-center rounded-3xl px-2">
+    <div className="bg-background-color-2/75 dark:bg-dark-background-color-2/80 flex h-11 w-full max-w-xl grow items-center rounded-full px-1 focus-within:ring-2 focus-within:ring-current/20">
       <NeteaseSearchInput
         value={value}
         onChange={setValue}
         onSubmit={goToSearch}
-        placeholder={t('netease.searchPlaceholder')}
+        placeholder={t(window.api.properties.platform === 'darwin' ? 'netease.searchTitle' : 'netease.searchPlaceholder')}
         ariaLabel={t('netease.searchTitle')}
       />
     </div>

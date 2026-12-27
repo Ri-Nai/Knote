@@ -1,0 +1,1599 @@
+/* macOS only. At Knote's default 0.8 zoom, 1rem renders at 12.8 points.
+   Keep browser zoom available for users who prefer a larger interface. */
+html[data-platform='darwin'] {
+  --mac-body: 1.015625rem;
+  --mac-caption: 0.875rem;
+  --mac-control: 2.125rem;
+  --mac-radius: 0.625rem;
+  --mac-side: clamp(14.75rem, 16vw, 17.5rem);
+  --mac-toolbar: 3.875rem;
+  --mac-inset: 2.25rem;
+  --mac-blue: #007aff;
+  --mac-accent: #d82d4c;
+  --mac-label: #1d1d1f;
+  --mac-secondary: #68686d;
+  --mac-surface: #fff;
+  --mac-fill: rgb(60 60 67 / 0.065);
+  --mac-line: rgb(0 0 0 / 0.1);
+  --mac-panel: #f5f5f7;
+  --mac-glass: rgb(244 244 248 / 0.74);
+  --mac-button: #fff;
+  --mac-shadow: 0 1px 3px rgb(0 0 0 / 0.13), inset 0 1px rgb(255 255 255 / 0.22);
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+    font-size: var(--mac-body);
+    line-height: 1.38;
+    font-optical-sizing: auto;
+  }
+
+  body.dark {
+    color-scheme: dark;
+    --mac-blue: #0a84ff;
+    --mac-accent: #ff637d;
+    --mac-label: #f2f2f5;
+    --mac-secondary: #b0b0b5;
+    --mac-surface: #1d1d1f;
+    --mac-fill: rgb(235 235 245 / 0.075);
+    --mac-line: rgb(255 255 255 / 0.12);
+    --mac-panel: #303032;
+    --mac-glass: rgb(38 38 41 / 0.8);
+    --mac-button: #525254;
+    --mac-shadow: 0 1px 3px rgb(0 0 0 / 0.28), inset 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--mac-blue) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* Only reveal the native vibrancy material behind the sidebar. */
+  .main-app:has(.App[data-sidebar]),
+  .App[data-sidebar] {
+    background: transparent;
+  }
+
+  .App[data-sidebar] {
+    display: grid;
+    grid-template-columns: var(--mac-side) minmax(0, 1fr);
+    grid-template-rows: var(--mac-toolbar) minmax(0, 1fr) auto;
+    color: var(--mac-label);
+    --background-color-1: 0 0% 100%;
+    --dark-background-color-1: 240 3% 12%;
+  }
+
+  .App[data-sidebar='hidden'] {
+    --mac-side: 0px;
+  }
+
+  .App[data-sidebar='hidden'] .side-bar {
+    display: none;
+  }
+
+  .App[data-sidebar='hidden'] .mac-toolbar {
+    padding-left: max(7.5rem, 136px);
+  }
+
+  .body-and-side-bar-container {
+    display: contents;
+  }
+
+  .body-and-side-bar-container > .body {
+    grid-area: 2 / 2;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: var(--mac-surface);
+  }
+
+  .App:has(.body-background-image-container) .body {
+    background: color-mix(in srgb, var(--mac-surface) 75%, transparent);
+  }
+
+  .mac-toolbar {
+    grid-area: 1 / 1 / 2 / 3;
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--mac-inset) 0 calc(var(--mac-side) + var(--mac-inset) - 8px);
+    background: linear-gradient(
+      to right,
+      transparent var(--mac-side),
+      var(--mac-surface) var(--mac-side)
+    );
+    z-index: 30;
+  }
+
+  .mac-toolbar :is(button, .sidebar-top-bar-container) {
+    -webkit-app-region: no-drag;
+  }
+
+  .mac-history {
+    display: flex;
+    gap: 2px;
+    margin-right: 0.75rem;
+  }
+
+  :is(.mac-toolbar, .mac-history) > button:not(.button) {
+    display: grid;
+    place-items: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    color: var(--mac-secondary);
+    border-radius: 50%;
+  }
+
+  .mac-toolbar button:disabled {
+    opacity: 0.36;
+  }
+
+  .mac-toolbar button:not(:disabled):hover {
+    background: var(--mac-fill);
+    color: var(--mac-label);
+  }
+
+  .mac-toolbar button:not(:disabled):active {
+    background: var(--mac-line);
+  }
+
+  .mac-toolbar > button[aria-expanded='true'] {
+    position: absolute;
+    left: calc(var(--mac-side) - 3.25rem);
+  }
+
+  .mac-history span {
+    font-size: 1.85rem;
+    font-variation-settings: 'wght' 450;
+  }
+
+  .mac-app-title {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    margin-right: 0.75rem;
+  }
+
+  .mac-toolbar .sidebar-top-bar-container {
+    width: auto;
+    min-width: 0;
+    flex-shrink: 1;
+    margin: 0 0 0 auto;
+    padding: 0;
+    gap: 1rem;
+  }
+
+  .mac-toolbar .sidebar-top-bar-container > div:first-child {
+    width: clamp(13rem, 21vw, 21rem);
+    height: 2.25rem;
+    border-radius: 1.25rem;
+    background: var(--mac-fill);
+    box-shadow: inset 0 0 0 1px var(--mac-line);
+    padding-inline: 0.125rem;
+  }
+
+  .mac-toolbar .sidebar-top-bar-container > div:focus-within:first-child {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mac-blue) 50%, transparent);
+  }
+
+  .mac-toolbar input {
+    outline: 0;
+    color: var(--mac-label);
+    font-size: var(--mac-body);
+  }
+
+  .mac-toolbar input::placeholder,
+  .mac-toolbar .material-icons-round-outlined {
+    color: var(--mac-secondary);
+  }
+
+  .mac-toolbar .sidebar-top-bar-container span.material-icons-round-outlined {
+    font-size: 1.375rem;
+    margin-inline: 0.5rem;
+  }
+
+  .mac-toolbar .sidebar-top-bar-container .button {
+    height: 2.25rem;
+    background: var(--mac-fill);
+    border: 0;
+    font-size: 0.96rem;
+    padding-inline: 0.45rem 0.875rem;
+  }
+
+  /* The native stoplights sit above the first link. */
+  #player-sidebar {
+    grid-area: 1 / 1 / 3 / 2;
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    max-width: none;
+    border-right: 1px solid var(--mac-line);
+    background: var(--mac-glass);
+    box-shadow: none;
+    padding-top: var(--mac-toolbar);
+    transition: none;
+  }
+
+  #player-sidebar .sidebar-list {
+    gap: 0.125rem;
+    padding: 0.5rem 0.875rem 0.75rem;
+  }
+
+  #player-sidebar a,
+  .settings-section-nav-item {
+    height: 2.4375rem;
+    padding-inline: 0.8125rem;
+    border-radius: 0.75rem;
+    font-size: var(--mac-body);
+    font-weight: 400;
+    color: var(--mac-label);
+    cursor: default;
+  }
+
+  #player-sidebar a.active,
+  .settings-section-nav-item.active {
+    background: rgb(128 128 132 / 0.18);
+    color: var(--mac-label);
+    font-weight: 500;
+  }
+
+  #player-sidebar .icon {
+    width: 1.5rem;
+    flex: none;
+    margin-right: 0.75rem;
+    text-align: center;
+    font-size: 1.5rem;
+    color: var(--mac-accent);
+    height: 1.5rem;
+  }
+
+  #player-sidebar a.active .icon {
+    stroke-width: 2.2;
+  }
+
+  #player-sidebar .mac-sidebar-links {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+  }
+
+  #player-sidebar .mac-sidebar-links::-webkit-scrollbar {
+    width: 0;
+  }
+  #player-sidebar a.settings {
+    margin-top: 0.5rem;
+  }
+  #player-sidebar .mac-sidebar-links a:last-child {
+    margin-top: 0;
+  }
+
+  #player-sidebar .settings .icon {
+    color: var(--mac-secondary);
+  }
+
+  .mac-section-label {
+    padding: 1.3rem 0.8125rem 0.375rem;
+    font-size: var(--mac-caption);
+    font-weight: 600;
+    color: var(--mac-secondary);
+  }
+
+  .body .title-container:is(.text-2xl, .text-3xl),
+  .body .title-container > .grid > p.text-3xl {
+    color: var(--mac-label);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .body .title-container.text-2xl,
+  .mac-library-title {
+    font-size: 1.4375rem;
+    font-weight: 600;
+  }
+
+  .body .home-shortcuts .title-container,
+  .body .settings-container > .title-container,
+  .body .title-container.text-3xl {
+    font-weight: 700;
+    font-size: 2rem;
+    letter-spacing: -0.03em;
+    margin-block: 0.375rem 1.25rem;
+  }
+
+  .home-page > .secondary-container {
+    flex-shrink: 0;
+    margin: 0 0 2rem;
+    padding: 0 calc(var(--mac-inset) - 10px) 0 var(--mac-inset);
+  }
+
+  .home-page
+    :is(
+      .shortcut-items,
+      .netease-recommendations-container .songs-container,
+      .playlists-container
+    ) {
+    padding: 0;
+    gap: 1.25rem;
+  }
+
+  .home-page .shortcut-items {
+    display: flex;
+    max-width: none;
+  }
+
+  .shortcut-items > * {
+    min-width: 0;
+    flex: 1;
+    max-width: 27rem;
+  }
+
+  .shortcut-items > a,
+  .shortcut-items button {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    width: 100%;
+    height: 5.25rem;
+    gap: 1rem;
+    padding: 0.625rem 0.875rem 0.625rem 0.625rem;
+    background: var(--mac-fill);
+    border-radius: 0.9375rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--mac-label);
+  }
+
+  .shortcut-items :is(a, button):hover {
+    background: var(--mac-line);
+  }
+
+  .shortcut-items img,
+  .mac-lyrics-icon {
+    border-radius: 0.625rem;
+    width: 4rem;
+    height: 4rem;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+
+  .mac-lyrics-icon {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(150deg, #63c8bc, #007475);
+    color: white;
+    font-size: 2.125rem;
+  }
+
+  .shortcut-items .truncate {
+    font: inherit;
+  }
+
+  .shortcut-items :is(a, button) > span:last-child {
+    margin-left: auto;
+    margin-right: 0;
+    font-size: 1.375rem;
+    color: var(--mac-secondary);
+  }
+
+  .home-page :is(.playlist-title, .song-title.button) {
+    font-size: var(--mac-body);
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .home-page :is(.playlist-no-of-songs, .song-artists) {
+    margin-top: 0.15rem;
+    font-size: 0.9375rem;
+    color: var(--mac-secondary);
+    opacity: 1;
+  }
+
+  .home-page :is(.song-cover-and-play-btn-container, .playlist-cover-and-play-btn-container) {
+    border-radius: 0.75rem;
+    box-shadow:
+      inset 0 0 0 1px var(--mac-line),
+      0 2px 5px rgb(0 0 0 / 0.06);
+  }
+
+  .home-page .no-songs-container:has(.mac-library-title) {
+    align-items: flex-start;
+    height: auto;
+    text-align: left;
+    margin-inline: var(--mac-inset);
+    width: auto;
+    padding-top: 1.125rem;
+    border-top: 1px solid var(--mac-line);
+    color: var(--mac-label);
+  }
+
+  .mac-library-title + span,
+  .mac-library-title ~ .text-2xl {
+    display: none;
+  }
+
+  .mac-library-title ~ p {
+    margin-top: 0.375rem;
+    color: var(--mac-secondary);
+    font-size: var(--mac-body);
+  }
+
+  .home-page .show-all-btn {
+    color: var(--mac-accent);
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    font-size: var(--mac-body);
+  }
+
+  .home-page .show-all-btn .icon {
+    display: none;
+  }
+
+  /* Playback strip */
+  .App > .song-controls-container {
+    grid-area: 3 / 1 / 4 / 3;
+    height: 5.375rem;
+    padding-inline: 1.375rem;
+    background: color-mix(in srgb, var(--mac-surface) 90%, transparent);
+    border-color: var(--mac-line);
+    color: var(--mac-label);
+  }
+
+  .current-playing-song-info-container {
+    grid-template-columns: 3.875rem minmax(0, 1fr);
+    gap: 0.875rem;
+  }
+
+  #currentSongCover {
+    display: flex;
+    width: 3.875rem;
+    height: 3.875rem;
+    padding: 0;
+  }
+
+  #currentSongCover img {
+    border-radius: 0.5rem;
+  }
+
+  #currentSongTitle {
+    font-size: var(--mac-body);
+    font-weight: 600;
+    color: var(--mac-label);
+  }
+
+  .mac-now-playing-idle {
+    color: var(--mac-secondary);
+    font-size: var(--mac-body);
+  }
+
+  .song-controls-and-seekbar-container {
+    gap: 0.125rem;
+    padding: 0;
+  }
+
+  .song-controls-and-seekbar-container .controls-container {
+    width: min(100%, 21rem);
+    padding: 0;
+  }
+
+  .song-controls-and-seekbar-container .controls-container > * {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.625rem;
+    color: var(--mac-label);
+  }
+
+  .song-controls-and-seekbar-container .controls-container .icon {
+    font-size: 1.375rem !important;
+  }
+
+  .song-controls-and-seekbar-container :is(.skip-back-btn, .skip-forward-btn) .icon {
+    font-size: 1.875rem !important;
+    opacity: 0.95;
+  }
+
+  .song-controls-and-seekbar-container .play-pause-btn .icon {
+    font-size: 2.5rem !important;
+    color: var(--mac-label);
+  }
+
+  .song-controls-and-seekbar-container :is(.active .icon, .active span) {
+    color: var(--mac-accent) !important;
+  }
+
+  .seekbar-and-song-durations-container,
+  .full-song-duration {
+    font-size: 0.8125rem;
+  }
+}
+
+html[data-platform='darwin'] {
+  /* Standard labelled controls. Leave icon-only transport and artwork targets alone. */
+  :is(.settings-container, .no-songs-container, .prompt-menu-inner, .title-container)
+    .button:has(.button-label-text):not(.show-all-btn),
+  .settings-container select.dropdown {
+    min-height: var(--mac-control);
+    height: auto;
+    padding: 0.375rem 0.9375rem;
+    border: 1px solid var(--mac-line);
+    border-radius: var(--mac-radius);
+    color: var(--mac-label);
+    background: var(--mac-button);
+    box-shadow: var(--mac-shadow);
+    cursor: default;
+    font: inherit;
+    font-size: var(--mac-body);
+    font-weight: 400;
+  }
+
+  .settings-container select.dropdown {
+    appearance: auto;
+  }
+
+  :is(.settings-container, .no-songs-container, .prompt-menu-inner)
+    .button:has(.button-label-text)
+    .icon {
+    margin-right: 0.4rem;
+    font-size: 1.25rem;
+  }
+
+  :is(.settings-container, .no-songs-container, .prompt-menu-inner) button:enabled:active {
+    filter: brightness(0.9);
+  }
+
+  .settings-container {
+    padding-inline: var(--mac-inset);
+    color: var(--mac-label);
+  }
+
+  .settings-section-nav {
+    width: clamp(12.5rem, 17vw, 15.5rem);
+    padding-right: 1.25rem;
+    border-right: 1px solid var(--mac-line);
+  }
+
+  .settings-section-nav ul {
+    gap: 0.125rem;
+  }
+
+  .settings-section-nav-item {
+    padding-inline: 0.625rem;
+    height: 2.5rem;
+  }
+
+  .settings-section-nav-item .material-icons-round {
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    flex: none;
+    margin-right: 0.625rem;
+    background: #86868b;
+    font-size: 1.25rem;
+    color: white;
+    border-radius: 0.425rem;
+    box-shadow: inset 0 1px 2px rgb(255 255 255 / 0.3);
+  }
+
+  .settings-section-nav-item:is([href*='language-'], [href*='accessibility-'], [href*='accounts-'])
+    span:first-child {
+    background: #1682e9;
+  }
+  .settings-section-nav-item:is([href*='netease-'], [href*='audio-playback-']) span:first-child {
+    background: #e44557;
+  }
+  .settings-section-nav-item:is([href*='lyrics-'], [href*='equalizer-']) span:first-child {
+    background: #8762e6;
+  }
+  .settings-section-nav-item:is([href*='performance-'], [href*='startup-']) span:first-child {
+    background: #328659;
+  }
+
+  .settings-section-content > ul {
+    max-width: 53rem;
+    margin-inline: auto;
+    padding-inline: 0.375rem;
+  }
+
+  .settings-section-content .main-container > .title-container {
+    font-size: 1.375rem;
+    margin: 0.375rem 0 1.375rem;
+  }
+
+  .settings-section-content .title-container > span:first-child {
+    display: none;
+  }
+
+  .settings-section-content .description {
+    color: var(--mac-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .settings-section-content .checkmark {
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid var(--mac-line);
+    border-radius: 0.3rem;
+    background: var(--mac-button);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+
+  .checkbox-and-labels-container input:checked + .checkmark {
+    background: var(--mac-blue);
+  }
+
+  .settings-section-content .checkmark span {
+    font-size: 1.125rem;
+    color: white;
+  }
+
+  .settings-section-content .checkbox-and-labels-container .info {
+    margin-left: 0.625rem;
+  }
+
+  .lyrics-analysis-settings-container > ul > li {
+    background: var(--mac-fill);
+    padding: 1rem 1.25rem;
+    border-radius: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .auto-analyze-lyrics {
+    margin: 0;
+  }
+
+  .mac-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .mac-switch-row input {
+    appearance: none;
+    width: 2.625rem;
+    height: 1.5625rem;
+    border-radius: 1rem;
+    padding: 2px;
+    background: rgb(128 128 134 / 0.45);
+    flex: none;
+  }
+
+  .mac-switch-row input:checked {
+    background: var(--mac-blue);
+  }
+
+  .mac-switch-row input::before {
+    content: '';
+    display: block;
+    height: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+
+  .mac-switch-row input:checked::before {
+    margin-left: auto;
+  }
+
+  .lyrics-analysis-providers h3 {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  .lyrics-analysis-providers > div:nth-of-type(2) {
+    border-block: 1px solid var(--mac-line);
+    padding-block: 0.875rem;
+  }
+
+  .lyrics-analysis-providers .provider-profile-row {
+    background: transparent;
+    padding: 0.25rem 0;
+  }
+
+  .lyrics-analysis-providers .provider-profile-row .icon {
+    font-size: 1.25rem !important;
+  }
+
+  .lyrics-analysis-providers .provider-profile-row .material-icons-round-outlined:first-child {
+    color: var(--mac-blue);
+  }
+
+  .theme-change-radio-btns {
+    gap: 0.75rem;
+    padding-left: 0;
+  }
+
+  .theme-change-radio-btns .theme-change-radio-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 0.625rem;
+    background: transparent;
+    color: var(--mac-label);
+    border-radius: 0.75rem;
+  }
+
+  .theme-change-radio-btns .theme-change-radio-btn img {
+    width: 100%;
+    max-width: 11rem;
+    height: auto;
+    border-radius: 0.5rem;
+  }
+
+  .theme-change-radio-btns .theme-change-radio-btn:has(:checked) img {
+    outline: 3px solid var(--mac-blue);
+    outline-offset: 3px;
+  }
+
+  .theme-change-radio-btns .theme-change-radio-btn span {
+    color: var(--mac-label);
+  }
+
+  /* Provider sheet. Short fields and help share the same text baseline. */
+  [role='dialog']:has(.lyrics-analysis-provider-prompt) > [data-headlessui-state] {
+    backdrop-filter: none;
+    background: rgb(0 0 0 / 0.18);
+  }
+
+  .prompt-panel:has(> .lyrics-analysis-provider-prompt) {
+    width: min(39rem, 94vw);
+    max-height: calc(100vh - 2rem);
+    min-height: auto;
+    background: var(--mac-panel);
+    border: 1px solid var(--mac-line);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 18px 60px rgb(0 0 0 / 0.25),
+      0 2px 6px rgb(0 0 0 / 0.12),
+      inset 0 1px rgb(255 255 255 / 0.12);
+  }
+
+  .prompt-panel:has(> .lyrics-analysis-provider-prompt) > div:first-child {
+    position: absolute;
+    inset: 1.375rem 1.5rem auto;
+    margin: 0;
+    padding: 0;
+    width: auto;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .prompt-panel:has(.lyrics-analysis-provider-prompt) > div:first-child button {
+    pointer-events: auto;
+    background: transparent;
+    color: var(--mac-secondary);
+  }
+
+  .lyrics-analysis-provider-prompt {
+    padding: 1.375rem 1.75rem 1.5rem;
+    color: var(--mac-label);
+  }
+
+  .lyrics-analysis-provider-prompt h2 {
+    justify-content: center;
+    margin-bottom: 1.625rem;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.875rem;
+  }
+
+  .lyrics-analysis-provider-prompt h2 > span {
+    display: none;
+  }
+
+  .lyrics-analysis-provider-prompt fieldset {
+    gap: 1rem;
+  }
+
+  .provider-field {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 0.25rem 0.875rem;
+    align-items: center;
+  }
+
+  .provider-field label {
+    text-align: right;
+    font-size: var(--mac-body);
+    font-weight: 400;
+  }
+
+  .provider-field input {
+    height: 2.25rem;
+    margin: 0;
+    padding: 0 0.625rem;
+    background: var(--mac-surface);
+    border-radius: 0.5rem;
+    border-color: var(--mac-line);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.07);
+    font-size: var(--mac-body);
+  }
+
+  .provider-field input:focus {
+    border-color: var(--mac-blue);
+    outline: 3px solid color-mix(in srgb, var(--mac-blue) 35%, transparent);
+  }
+
+  .provider-field p {
+    grid-column: 2;
+    color: var(--mac-secondary);
+    margin: 0;
+    opacity: 1;
+    font-size: var(--mac-caption);
+    line-height: 1.4;
+  }
+
+  .lyrics-analysis-provider-prompt .buttons-container {
+    background: var(--mac-panel);
+    border-color: var(--mac-line);
+    margin-top: 1.375rem;
+    padding: 1.125rem 0 0;
+    gap: 0.75rem;
+  }
+
+  .lyrics-analysis-provider-prompt .buttons-container button {
+    min-width: 5.75rem;
+    margin-right: 0;
+  }
+
+  .lyrics-analysis-provider-prompt .buttons-container button:first-child {
+    margin-right: auto;
+  }
+
+  .lyrics-analysis-provider-prompt .buttons-container .button:last-child {
+    color: white;
+    background: var(--mac-blue);
+    border-color: transparent;
+  }
+
+  .lyrics-analysis-provider-prompt .test-result {
+    font-size: var(--mac-body);
+    padding: 0.875rem 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .lyrics-analysis-provider-prompt .test-result p {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    padding-left: 1.75rem;
+  }
+
+  @media (max-width: 1150px) {
+    .App[data-sidebar] {
+      --mac-inset: 1.375rem;
+    }
+    .App[data-sidebar='visible'] {
+      --mac-side: 12.875rem;
+    }
+    .shortcut-items > a,
+    .shortcut-items button {
+      gap: 0.625rem;
+      padding-right: 0.625rem;
+      height: 4.25rem;
+      font-size: 0.9375rem;
+    }
+    .shortcut-items img,
+    .mac-lyrics-icon {
+      width: 3rem;
+      height: 3rem;
+    }
+    .shortcut-items :is(a, button) > span:last-child {
+      display: none;
+    }
+    .mac-app-title {
+      display: none;
+    }
+    .settings-section-nav {
+      width: 11.75rem;
+      padding-right: 0.5rem;
+    }
+    .settings-container > .flex {
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .mac-toolbar .sidebar-top-bar-container .button-label-text {
+      display: none;
+    }
+    .mac-toolbar .sidebar-top-bar-container .button {
+      padding-inline: 0;
+    }
+    .mac-toolbar .sidebar-top-bar-container > div:first-child {
+      width: 12rem;
+    }
+    .settings-section-nav-item {
+      font-size: 0.9375rem;
+    }
+    .App > .song-controls-container {
+      padding-inline: 0.875rem;
+    }
+  }
+
+  .body .song-info-container :is(.song-artists, .song-year, .song-album, .song-duration) {
+    font-size: 0.9375rem;
+    color: var(--mac-secondary);
+  }
+
+  .settings-section-nav:not(:hover)::-webkit-scrollbar-thumb,
+  .side-bar .sidebar-list:not(:hover)::-webkit-scrollbar-thumb,
+  .home-page:not(:hover)::-webkit-scrollbar-thumb {
+    background: transparent;
+  }
+
+  @media (max-height: 740px) {
+    #player-sidebar a {
+      height: 2.125rem;
+    }
+    #player-sidebar .sidebar-list {
+      gap: 0;
+      padding-block: 0.25rem;
+    }
+    .mac-section-label {
+      padding-block: 0.75rem 0.25rem;
+    }
+    .settings-section-nav-item {
+      height: 2.25rem;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    #player-sidebar {
+      background: var(--mac-panel);
+    }
+  }
+}
+
+html[data-platform='darwin'] {
+  .body
+    .main-container:is(
+      .library-empty,
+      .playlists-list-container,
+      .netease-toplists-container,
+      .netease-search-page
+    ) {
+    padding-left: var(--mac-inset) !important;
+    padding-bottom: 0;
+    height: 100%;
+  }
+  .library-empty,
+  .playlists-list-container {
+    padding-right: var(--mac-inset);
+  }
+  .library-empty > section,
+  .playlist-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem 0 3rem;
+  }
+  .playlists-list-container .no-playlists-container {
+    margin: 0;
+    flex: 1;
+  }
+  .playlists-list-container:has(.playlist-empty)
+    :is(.select-btn, .dropdown, .add-new-playlist-btn, .other-stats-container) {
+    display: none;
+  }
+  :is(.library-empty > section, .playlist-empty) > svg {
+    width: 4.5rem;
+    height: 4.5rem;
+    stroke-width: 1.25;
+    color: var(--mac-secondary);
+    margin-bottom: 1.25rem;
+  }
+  :is(.library-empty, .playlist-empty) h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--mac-label);
+  }
+  .library-empty p {
+    font-size: var(--mac-body);
+    color: var(--mac-secondary);
+    margin-top: 0.5rem;
+  }
+  .empty-actions,
+  .playlist-empty .button {
+    margin-top: 1.5rem;
+  }
+  .empty-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  :is(.empty-actions, .playlist-empty) .button,
+  .body .title-container .dropdown,
+  .body .title-container :is(.other-control-container, .other-controls-container) .button,
+  .toplists-container select {
+    height: var(--mac-control);
+    padding: 0 0.875rem;
+    border-radius: var(--mac-radius);
+    margin-right: 0;
+    cursor: default;
+    border: 1px solid var(--mac-line);
+    background: var(--mac-button);
+    color: var(--mac-label);
+    box-shadow: var(--mac-shadow);
+    font-size: var(--mac-body);
+    font-weight: 400;
+  }
+  .empty-actions .button:first-child,
+  .playlist-empty .button,
+  .add-folders-sheet .button:last-child,
+  .create-playlist-sheet > .button {
+    background: var(--mac-blue) !important;
+    color: white !important;
+    border-color: transparent;
+  }
+  :is(.empty-actions, .playlist-empty, .create-playlist-sheet, .add-folders-sheet)
+    .button:enabled:active {
+    filter: brightness(0.85);
+  }
+  .body .title-container:has(.other-control-container, .other-controls-container) {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+    flex: none;
+  }
+  .body .title-container > .container {
+    width: auto;
+  }
+  .body .title-container .other-stats-container {
+    color: var(--mac-secondary);
+    font-size: var(--mac-caption);
+    font-weight: 400;
+    margin-left: 1rem;
+  }
+  .body
+    .title-container
+    :is(
+      .other-control-container,
+      .other-controls-container,
+      .buttons-container,
+      .dropdowns-container
+    ) {
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    align-items: center;
+    min-width: 0;
+  }
+  .body .title-container .dropdown {
+    appearance: auto;
+    margin-left: 0;
+    width: auto;
+    max-width: 14rem;
+  }
+  .body
+    .title-container
+    :is(.other-control-container, .other-controls-container)
+    .button:not(:has(.button-label-text)) {
+    padding: 0;
+    width: var(--mac-control);
+  }
+  .prompt-panel {
+    min-width: 0;
+  }
+  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet) {
+    background: var(--mac-panel);
+    width: min(41rem, 94vw);
+    min-height: 0;
+    max-height: 92vh;
+    box-shadow: 0 18px 60px rgb(0 0 0/0.3);
+    border: 1px solid var(--mac-line);
+  }
+  .prompt-panel:has(.create-playlist-sheet) {
+    width: min(30rem, 94vw);
+  }
+  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet) > div:first-child {
+    margin: 1rem 0 0;
+    padding-inline: 1rem;
+  }
+  .prompt-menu-inner:has(.create-playlist-sheet, .add-folders-sheet) {
+    min-height: 0;
+    padding: 0 2rem 2rem;
+  }
+  .create-playlist-sheet .img-container {
+    width: 7.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .create-playlist-sheet .artwork-update-btn {
+    background: var(--mac-button) !important;
+    color: var(--mac-label);
+    box-shadow: var(--mac-shadow);
+    margin: 0;
+    right: -0.5rem;
+    bottom: -0.375rem;
+    width: 2.25rem;
+    padding: 0;
+  }
+  .create-playlist-sheet > span,
+  .add-folders-sheet .title-container {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--mac-label);
+    justify-content: center;
+  }
+  .add-folders-sheet .title-container > span,
+  .create-playlist-sheet > .button .icon {
+    display: none;
+  }
+  .add-folders-sheet > div:nth-child(2) {
+    margin-top: 1rem;
+  }
+  .add-folders-sheet > div:nth-child(2) > .pt-8 {
+    padding: 0;
+  }
+  .add-folders-sheet p {
+    font-size: var(--mac-body);
+    line-height: 1.55;
+  }
+  .add-folders-sheet .text-5xl {
+    color: var(--mac-secondary);
+  }
+  .create-playlist-sheet .playlist-name-input {
+    height: 2.375rem;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    border-radius: var(--mac-radius);
+    font-size: var(--mac-body);
+    background: var(--mac-surface) !important;
+    padding: 0 0.75rem;
+    border: 1px solid var(--mac-line);
+  }
+  .create-playlist-sheet input:focus {
+    outline: 3px solid color-mix(in srgb, var(--mac-blue) 60%, transparent);
+  }
+  .create-playlist-sheet > .button {
+    padding: 0 1rem !important;
+    margin-top: 1.25rem;
+  }
+  .create-playlist-sheet > .button:disabled {
+    opacity: 0.6;
+  }
+
+  /* Keep the column labels and virtualized 60px rows on the same grid. */
+  .body {
+    --track-grid: minmax(0, 42fr) minmax(0, 26fr) minmax(0, 32fr) 5.5rem;
+    --track-cover: 3.75rem;
+    --track-gap: 1rem;
+    --track-inset: 0.625rem;
+    --track-rank: 0rem;
+  }
+  .netease-toplists-container {
+    --track-rank: 2.75rem;
+    padding-right: calc(var(--mac-inset) - 10px);
+  }
+  .netease-search-page .search-results-container {
+    padding-right: calc(var(--mac-inset) - 10px);
+  }
+  .netease-track {
+    margin: 0;
+    width: 100%;
+    height: 60px;
+    flex-shrink: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 -1px var(--mac-line);
+    padding: 0 var(--track-inset);
+    align-items: center;
+  }
+  .netease-track:hover,
+  .netease-track:focus-within {
+    background: var(--mac-fill) !important;
+    border-radius: 0.5rem;
+  }
+  .netease-track[data-current='true'] {
+    background: color-mix(in srgb, var(--mac-accent) 12%, transparent) !important;
+  }
+  .netease-track[data-current='true'] .song-title {
+    color: var(--mac-accent);
+  }
+  .netease-track .song-cover-and-play-btn-container {
+    width: var(--track-cover);
+    justify-content: start;
+  }
+  .netease-track .song-cover-container {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0;
+    border-radius: 0.4rem;
+  }
+  .netease-track .song-cover-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    padding: 0;
+  }
+  .netease-track .song-info-container,
+  .song-columns {
+    display: grid;
+    grid-template-columns: var(--track-grid);
+    column-gap: var(--track-gap) !important;
+    color: var(--mac-label);
+    min-width: 0;
+    flex: 1;
+  }
+  .netease-track .song-title {
+    font-size: var(--mac-body);
+  }
+  .netease-track .song-duration {
+    justify-content: flex-end;
+    gap: 0.375rem;
+    font-variant-numeric: tabular-nums;
+    padding: 0;
+  }
+  .netease-track .song-album {
+    display: block;
+  }
+  .song-columns {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    background: var(--mac-surface);
+    padding: 0.5rem var(--track-inset) 0.5rem
+      calc(var(--track-inset) + var(--track-cover) + var(--track-rank));
+    color: var(--mac-secondary);
+    font-weight: 500;
+    font-size: var(--mac-caption);
+    border-bottom: 1px solid var(--mac-line);
+    flex: none;
+  }
+  .song-columns > :last-child {
+    text-align: right;
+  }
+  .chart-track::before {
+    content: attr(data-rank);
+    flex: 0 0 var(--track-rank);
+    font-variant-numeric: tabular-nums;
+    color: var(--mac-secondary);
+    text-align: center;
+  }
+  .chart-track:is([data-rank='1'], [data-rank='2'], [data-rank='3'])::before {
+    color: var(--mac-accent);
+    font-weight: 600;
+  }
+  .netease-toplists-container > .title-container p.text-3xl {
+    font-size: 2rem;
+    font-weight: 700;
+  }
+  .netease-toplists-container > :not([data-virtuoso-scroller]) {
+    flex-shrink: 0;
+  }
+  .netease-toplists-container > [data-virtuoso-scroller] {
+    flex: 1;
+    min-height: 0;
+  }
+  .toplists-container {
+    margin-bottom: 1.5rem;
+    align-items: center;
+    gap: 1rem;
+    padding-right: 0;
+  }
+  .toplists-container select {
+    max-width: min(17rem, 35%);
+    min-width: 0;
+    field-sizing: content;
+  }
+  .toplist-title-container {
+    margin: 0 0 0.75rem;
+    color: var(--mac-label);
+  }
+  .toplist-title-container img {
+    width: 4.75rem;
+    height: 4.75rem;
+  }
+  .toplist-title-container .truncate {
+    font-size: 1.375rem;
+    font-weight: 600;
+  }
+  .netease-search-page .search-controls-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+    padding-right: var(--mac-inset);
+    flex: none;
+  }
+  .netease-search-page .search-input-container {
+    margin: 0;
+  }
+  .netease-search-page .search-bar-container {
+    width: clamp(16rem, 26vw, 23rem);
+    min-width: 0;
+    height: 2.25rem;
+    color: var(--mac-secondary);
+    border-radius: 0.75rem;
+    background: var(--mac-fill);
+    padding: 0;
+    box-shadow: inset 0 0 0 1px var(--mac-line);
+  }
+  .netease-search-page .search-bar-container:focus-within {
+    outline: 3px solid color-mix(in srgb, var(--mac-blue) 45%, transparent);
+  }
+  .netease-search-page .search-bar-container input {
+    min-width: 0;
+    outline: 0;
+    color: var(--mac-label);
+  }
+  .netease-search-page .search-bar-container :is(span, button, input::placeholder) {
+    color: var(--mac-secondary);
+  }
+  .netease-search-page .search-filters-container {
+    width: 100%;
+    margin: 0 0 1rem;
+  }
+  .search-filters-container ul,
+  .chart-segments {
+    width: max-content;
+    display: flex;
+    background: var(--mac-fill);
+    border-radius: 0.625rem;
+    padding: 3px;
+  }
+  .search-filters-container li {
+    margin: 0;
+  }
+  .search-filters-container .button,
+  .chart-segments button {
+    font-size: 0.96875rem;
+    line-height: 1;
+    cursor: default;
+    background: transparent;
+    color: var(--mac-label) !important;
+    min-width: 5rem;
+    padding: 0 1rem;
+    height: 1.875rem;
+    border-radius: 0.475rem;
+    justify-content: center;
+  }
+  .search-filters-container .icon {
+    display: none;
+  }
+  .search-filters-container .active,
+  .chart-segments [aria-pressed='true'] {
+    background: var(--mac-button);
+    box-shadow: var(--mac-shadow);
+    font-weight: 500;
+  }
+  .query-status,
+  .no-netease-search-results-container {
+    font-size: var(--mac-body);
+    color: var(--mac-secondary);
+    margin: 0;
+  }
+  .query-status button {
+    color: var(--mac-accent);
+  }
+  .netease-suggestions {
+    background: var(--mac-panel);
+    border: 1px solid var(--mac-line);
+    border-radius: 0.875rem;
+  }
+  .netease-suggestions [role='option'] {
+    font-size: var(--mac-body);
+    padding: 0.4rem 0.5rem;
+    color: var(--mac-label);
+    border-radius: 0.5rem;
+  }
+  .netease-suggestions [role='option'][data-focus] {
+    background: var(--mac-blue);
+    color: white;
+  }
+  @media (max-width: 1150px) {
+    .body {
+      --track-grid: minmax(0, 3fr) minmax(0, 2fr) 5rem;
+      --track-gap: 0.625rem;
+    }
+    .netease-track .song-album,
+    .song-columns .album-column {
+      display: none;
+    }
+    .chart-segments button {
+      min-width: 4rem;
+      padding-inline: 0.75rem;
+    }
+    .toplists-container {
+      gap: 0.625rem;
+      margin-bottom: 1rem;
+    }
+  }
+}
+
+html[data-platform='darwin'] {
+  .create-playlist-sheet .artwork-update-btn {
+    position: absolute;
+    height: 2.25rem;
+    border: none;
+    border-radius: 50%;
+  }
+  .artwork-update-btn .icon {
+    margin: 0;
+  }
+  .create-playlist-sheet input {
+    color: var(--mac-label);
+  }
+  #player-sidebar a:focus-visible {
+    outline-offset: -3px;
+  }
+  .chart-segments button:hover:not([aria-pressed='true']),
+  .netease-search-page .search-filters-container button:hover:not(.active) {
+    background: var(--mac-fill);
+  }
+  .netease-toplists-container .song-columns {
+    margin-right: 10px;
+  }
+  .netease-toplists-container [data-virtuoso-scroller] {
+    scrollbar-gutter: stable;
+  }
+  .netease-track .song-title,
+  .netease-track .song-artists {
+    padding-right: 0.375rem;
+  }
+  .body .search-results-container .secondary-container,
+  .netease-user-playlists-container .playlists-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+    gap: 1.5rem 1.25rem;
+    align-content: start;
+  }
+  .netease-user-playlists-container .playlists-container {
+    /* In the scrollable flex child, size each row for the cover AND its caption.
+       Auto tracks can shrink to the card's 10rem minimum on long lists. */
+    grid-auto-rows: max-content;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--mac-inset);
+    padding-bottom: 2rem;
+  }
+  :is(.search-results-container, .netease-user-playlists-container)
+    :is(.netease-artist, .netease-playlist, .netease-album) {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    justify-content: flex-start;
+    background: transparent;
+  }
+  .search-results-container .album-cover-and-play-btn-container {
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 0.75rem;
+  }
+  .search-results-container .album-info-container {
+    padding: 0;
+  }
+  .search-results-container :is(.album-title, .artist-name),
+  .playlists-list-container .secondary-container span {
+    font-weight: 500;
+    font-size: var(--mac-body);
+    color: var(--mac-label);
+  }
+  .search-results-container :is(.album-artists, .album-no-of-songs, .artist-alias) {
+    color: var(--mac-secondary);
+    font-size: var(--mac-caption);
+    opacity: 1;
+  }
+  .playlists-list-container .secondary-container a {
+    height: 5rem;
+    background: var(--mac-fill);
+    padding: 0.625rem;
+  }
+  .playlists-list-container .secondary-container a:hover {
+    filter: brightness(0.95);
+  }
+  .context-menu {
+    color: var(--mac-label);
+    background: var(--mac-panel);
+    border: 1px solid var(--mac-line);
+    border-radius: 0.75rem;
+    padding: 0.375rem;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 20%);
+  }
+  .context-menu .menu-item {
+    gap: 0.75rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.375rem;
+    min-height: 2.125rem;
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--mac-label);
+  }
+  .context-menu .menu-item .icon {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .context-menu .menu-item:is(:hover, :focus-visible) {
+    background: var(--mac-fill);
+    outline: none;
+  }
+  .context-menu .menu-item:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--mac-accent);
+  }
+  .context-menu .context-menu-data-item {
+    padding: 0.5rem 0.625rem 0.75rem;
+    margin-bottom: 0.25rem;
+    border-color: var(--mac-line);
+  }
+  .context-menu .context-menu-data-item .sub-title {
+    font-size: 0.875rem;
+  }
+  .playlist-info-page-container .playlist-img-and-info-container {
+    margin: 0 0 1rem;
+  }
+  .playlist-info-page-container .playlist-cover-container > :is(div, img) {
+    width: 8rem;
+    height: 8rem;
+  }
+  .playlist-info-page-container .playlist-info-container {
+    min-width: 0;
+    margin-left: 1.25rem;
+  }
+  .playlist-info-page-container .playlist-info-container > :first-child {
+    display: none;
+  }
+  .playlist-info-page-container .playlist-info-container > :is(.playlist-total-duration, .playlist-no-of-songs, .playlist-created-date) {
+    font-size: 0.9375rem;
+    color: var(--mac-secondary);
+    line-height: 1.6;
+  }
+  .playlist-info-page-container .playlist-total-duration,
+  .playlist-info-page-container .playlist-no-of-songs {
+    display: inline;
+  }
+  .playlist-info-page-container .playlist-total-duration::before {
+    content: ' · ';
+  }
+  .playlist-info-page-container .playlist-name {
+    font-size: 1.625rem;
+    font-weight: 600;
+    color: var(--mac-label);
+  }
+}
+.provider-presets {
+  background: rgb(128 128 132 / 0.14);
+  border-radius: 0.625rem;
+  padding: 3px;
+  gap: 0;
+  width: fit-content;
+  margin: 0 auto 0.375rem;
+  button {
+    min-width: 7.75rem;
+    border-radius: 0.475rem;
+    padding: 0.25rem 0.75rem;
+    font-weight: 500;
+  }
+  button[aria-pressed='true'] {
+    background: var(--mac-button, #7773);
+    box-shadow: var(--mac-shadow);
+  }
+}
+
+/* Only page content should scroll when keyboard focus moves into a sheet or a toast. */
+html[data-platform='darwin']:has(.App[data-sidebar]) {
+  body,
+  #root,
+  .main-app,
+  .App[data-sidebar] {
+    overflow: clip;
+  }
+  .App[data-sidebar] {
+    position: fixed;
+    inset: 0;
+  }
+}

@@ -3,18 +3,22 @@ import ContextMenu from '@renderer/components/ContextMenu/ContextMenu';
 import Img from '@renderer/components/Img';
 import PromptMenu from '@renderer/components/PromptMenu/PromptMenu';
 import SongControlsContainer from '@renderer/components/SongsControlsContainer/SongControlsContainer';
+import MacToolbar from '@renderer/components/TitleBar/MacToolbar';
 import TitleBar from '@renderer/components/TitleBar/TitleBar';
 import { settingsQuery } from '@renderer/queries/settings';
 import { store } from '@renderer/store/store';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
+import { useState } from 'react';
 
 export const Route = createFileRoute('/main-player')({
   component: RouteComponent
 });
 
 function RouteComponent() {
+  const mac = window.api.properties.platform === 'darwin';
+  const [sidebarVisible, setSidebarVisible] = useState(true);
   const isReducedMotion = useStore(store, (state) => {
     // storeRef.current = state;
 
@@ -33,6 +37,7 @@ function RouteComponent() {
 
   return (
     <div
+      data-sidebar={mac ? (sidebarVisible ? 'visible' : 'hidden') : undefined}
       className={`App relative select-none ${
         isDarkMode ? 'dark bg-dark-background-color-1' : 'bg-background-color-1'
       } ${
@@ -58,8 +63,15 @@ function RouteComponent() {
       )}
       <ContextMenu />
       <PromptMenu />
-      <TitleBar />
-      <BodyAndSideBarContainer />
+      {mac ? (
+        <MacToolbar
+          sidebarVisible={sidebarVisible}
+          onToggle={() => setSidebarVisible(!sidebarVisible)}
+        />
+      ) : (
+        <TitleBar />
+      )}
+      <BodyAndSideBarContainer macToolbar={mac} />
       <SongControlsContainer />
     </div>
   );

@@ -23,8 +23,8 @@ const ConfirmDeletePlaylistsPrompt = (props: ConfirmDeletePlaylistProp) => {
       window.api.playlistsData
         .getPlaylistData(playlistIds)
         .then((res) => {
-          if (Array.isArray(res) && res.length > 0) {
-            return setPlaylistsData(res);
+          if (res.data.length > 0) {
+            return setPlaylistsData(res.data);
           }
           return undefined;
         })

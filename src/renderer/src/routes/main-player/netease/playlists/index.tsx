@@ -1,3 +1,4 @@
+import QueryStatus from '@renderer/components/Netease/QueryStatus';
 import NoPlaylistsImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Img from '@renderer/components/Img';
 import MainContainer from '@renderer/components/MainContainer';
@@ -15,10 +16,10 @@ export const Route = createFileRoute('/main-player/netease/playlists/')({
 
 /** The logged-in user's NetEase playlists as a card grid ("my playlists" sidebar entry). */
 function NeteaseUserPlaylistsPage() {
-  const { profile, isLoggedIn, isLoading } = useNeteaseSession();
+  const { profile, isLoggedIn, isLoading, isError: sessionFailed, refetch: reloadSession } = useNeteaseSession();
   const { t } = useTranslation();
 
-  const { data: playlists = [], isFetching } = useQuery({
+  const { data: playlists = [], isFetching, isError, refetch } = useQuery({
     ...neteaseQuery.userPlaylists(profile?.userId ?? 0),
     enabled: isLoggedIn && !!profile?.userId,
     staleTime: 5 * 60_000
@@ -37,7 +38,8 @@ function NeteaseUserPlaylistsPage() {
         </div>
       </div>
 
-      {!isLoggedIn && !isLoading && <NeteaseNotLoggedInNotice />}
+      {sessionFailed && !profile ? <QueryStatus failed retry={() => void reloadSession()} />
+        : !isLoggedIn && !isLoading && <NeteaseNotLoggedInNotice />}
 
       {isLoggedIn && playlists.length > 0 && (
         <div className="playlists-container appear-from-bottom flex flex-wrap">
@@ -47,15 +49,11 @@ function NeteaseUserPlaylistsPage() {
         </div>
       )}
 
-      {isLoggedIn && playlists.length === 0 && (isFetching || isLoading) && (
-        <div className="loading-container flex h-full items-center justify-center">
-          <span className="material-icons-round-outlined animate-spin text-4xl opacity-60">
-            progress_activity
-          </span>
-        </div>
+      {(isLoading || (isLoggedIn && !playlists.length && (isFetching || isError))) && (
+        <QueryStatus failed={isError && !isFetching} retry={() => void refetch()} />
       )}
 
-      {isLoggedIn && !isFetching && playlists.length === 0 && (
+      {isLoggedIn && !isError && !isFetching && playlists.length === 0 && (
         <div className="no-playlists-container text-font-color-black dark:text-font-color-white my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
           <Img src={NoPlaylistsImage} alt="" className="mb-8 w-60" />
           <div>{t('netease.noPlaylists')}</div>
@@ -64,5 +62,3 @@ function NeteaseUserPlaylistsPage() {
     </MainContainer>
   );
 }
-
-

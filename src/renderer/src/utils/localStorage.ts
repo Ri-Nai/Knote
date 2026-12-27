@@ -4,15 +4,14 @@ import { dispatch, store } from '@renderer/store/store';
 
 import { version } from '../../../../package.json';
 import localStorageMigrationData from '../other/localStorageMigrations';
-import addMissingPropsToAnObject from './addMissingPropsToAnObject';
 import isLatestVersion from './isLatestVersion';
 import log from './log';
+import { restoreStorage } from './restoreStorage';
 
 // import isLatestVersion from './isLatestVersion';
 
 const resetLocalStorage = () => {
   try {
-    localStorage.clear();
     const template = JSON.stringify(LOCAL_STORAGE_DEFAULT_TEMPLATE);
     localStorage.setItem('version', version);
     localStorage.setItem('localStorage', template);
@@ -55,40 +54,27 @@ const migrateLocalStorage = (migrationData: MigrationData, storage: LocalStorage
   };
 };
 
-const repairInvalidLocalStorage = (isASupportedStoreVersion: boolean, store: string | null) => {
-  log(
-    'Inavalid or outdated local storage found. Resetting the local storage to default properties.',
-    { isASupportedStoreVersion, store },
-    'WARN'
-  );
-  return resetLocalStorage();
-};
-
 const checkLocalStorage = () => {
-  const store = localStorage.getItem('localStorage');
-  const currentLocalStorageVersion = localStorage.getItem('version');
-  const isASupportedStoreVersion = currentLocalStorageVersion !== null;
-  const isAValidStore = store && isASupportedStoreVersion;
-
-  if (!isAValidStore) {
-    repairInvalidLocalStorage(isASupportedStoreVersion, store);
-  } else {
-    const jsonStore = JSON.parse(store);
-    const { migratedLocalStorage, migratedVersion } = migrateLocalStorage(
-      localStorageMigrationData,
-      jsonStore
-    );
-
-    const updatedStore = addMissingPropsToAnObject(
-      LOCAL_STORAGE_DEFAULT_TEMPLATE,
-      migratedLocalStorage,
-      (key) => console.warn(`Added missing '${key}' property to localStorage.`)
-    );
-
-    localStorage.setItem('localStorage', JSON.stringify(updatedStore));
-    localStorage.setItem('version', migratedVersion);
+  const raw = localStorage.getItem('localStorage');
+  if (raw === null) return resetLocalStorage();
+  let restored: LocalStorage;
+  let restoredVersion = localStorage.getItem('version') || version;
+  try {
+    const data = restoreStorage(LOCAL_STORAGE_DEFAULT_TEMPLATE, JSON.parse(raw));
+    if (localStorage.getItem('version')) {
+      const migrated = migrateLocalStorage(localStorageMigrationData, data);
+      restored = migrated.migratedLocalStorage;
+      restoredVersion = migrated.migratedVersion;
+    } else {
+      restored = data;
+    }
+  } catch {
+    // Preserve the original for recovery. Never log its contents or clear other keys.
+    localStorage.setItem('localStorage.recovery', raw);
+    return resetLocalStorage();
   }
-  return console.log('local storage check successful.');
+  localStorage.setItem('localStorage', JSON.stringify(restored));
+  localStorage.setItem('version', restoredVersion);
 };
 
 const getLocalStorage = (): LocalStorage => {
@@ -119,7 +105,6 @@ const getAllItems = (): LocalStorage => {
 
 const setAllItems = (storage: LocalStorage) => {
   try {
-    setLocalStorage(storage);
     dispatch({ type: 'UPDATE_LOCAL_STORAGE', data: { ...storage } });
   } catch (error) {
     console.error(error);
@@ -133,9 +118,7 @@ const setFullItem = <ItemType extends keyof LocalStorage, Data extends LocalStor
   const storage = getAllItems();
   try {
     if (itemType in storage || itemType in LOCAL_STORAGE_DEFAULT_TEMPLATE) {
-      storage[itemType] = data;
-
-      setAllItems(storage);
+      setAllItems({ ...storage, [itemType]: data });
     } else {
       throw new Error(`option ${String(itemType)} doesn't exist on localStorage.`);
     }
@@ -149,8 +132,7 @@ const getFullItem = <ItemType extends keyof LocalStorage>(itemType: ItemType) =>
   if (itemType in storage) return storage[itemType];
 
   if (itemType in LOCAL_STORAGE_DEFAULT_TEMPLATE) {
-    storage[itemType] = LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType];
-    setAllItems(storage);
+    setFullItem(itemType, LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType]);
     return LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType];
   }
 
@@ -177,9 +159,7 @@ const setItem = <
       (itemType in LOCAL_STORAGE_DEFAULT_TEMPLATE &&
         type in LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType])
     ) {
-      storage[itemType][type] = data;
-
-      setAllItems(storage);
+      setAllItems({ ...storage, [itemType]: { ...storage[itemType], [type]: data } });
     } else {
       throw new Error(`option ${String(type)} doesn't exist on localStorage.`);
     }
@@ -201,8 +181,7 @@ const getItem = <ItemType extends keyof LocalStorage, Type extends keyof LocalSt
     itemType in LOCAL_STORAGE_DEFAULT_TEMPLATE &&
     type in LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType]
   ) {
-    storage[itemType][type] = LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType][type];
-    setAllItems(storage);
+    setItem(itemType, type, LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType][type]);
     return LOCAL_STORAGE_DEFAULT_TEMPLATE[itemType][type];
   }
 
@@ -238,8 +217,7 @@ const setCurrentSongOptions = <Type extends keyof CurrentSong, Data extends Curr
 ) => {
   const currentSong = getPlaybackOptions('currentSong') as CurrentSong;
   if (type in currentSong) {
-    currentSong[type] = data;
-    setPlaybackOptions('currentSong', currentSong);
+    setPlaybackOptions('currentSong', { ...currentSong, [type]: data });
   }
 };
 
@@ -249,8 +227,7 @@ const setVolumeOptions = <Type extends keyof Volume, Data extends Volume[Type]>(
 ) => {
   const volume = getPlaybackOptions('volume');
   if (type in volume) {
-    volume[type] = data;
-    setPlaybackOptions('volume', volume);
+    setPlaybackOptions('volume', { ...volume, [type]: data });
   }
 };
 

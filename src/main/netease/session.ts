@@ -1,9 +1,11 @@
-import { app, safeStorage } from 'electron';
 import fs from 'fs/promises';
 import path from 'path';
 
+import { app, safeStorage } from 'electron';
+
 import type { NeteaseSessionProfile } from '../../common/netease';
 import logger from '../logger';
+import { encryptSecret } from '../utils/encryptSecret';
 import { cookieToJson, parseSetCookie } from './core/cookie';
 import { setAnonymousToken, setDeviceId } from './core/device';
 import { resetXeapiKey } from './core/xeapi';
@@ -14,7 +16,8 @@ interface StoredNeteaseSession {
   version: 2;
   /**
    * The full cookie map (MUSIC_U plus the device/session fields the server issues). Encrypted as
-   * base64 of `safeStorage.encryptString(JSON.stringify(cookies))` when OS encryption is available.
+   * base64 of `safeStorage.encryptString(JSON.stringify(cookies))` when OS encryption is
+   * available.
    */
   cookiesEncrypted?: string;
   /** Fallback for environments without OS-level encryption (some Linux setups). */
@@ -38,22 +41,22 @@ const encryptCookies = (
   cookies: Record<string, string>
 ): Pick<StoredNeteaseSession, 'cookiesEncrypted' | 'cookiesPlain'> => {
   try {
-    if (safeStorage.isEncryptionAvailable()) {
-      return { cookiesEncrypted: safeStorage.encryptString(JSON.stringify(cookies)).toString('base64') };
-    }
+    return { cookiesEncrypted: encryptSecret(JSON.stringify(cookies)) };
   } catch (error) {
-    logger.warn('Failed to encrypt the NetEase session cookies; storing them plainly.', { error });
+    if (cookies.MUSIC_U) throw error;
+    // Without a keychain only keep the anonymous identity. Never persist a
+    // server-controlled set of cookies in plaintext.
+    const { MUSIC_A, deviceId } = cookies;
+    return { cookiesPlain: { MUSIC_A, deviceId } };
   }
-
-  return { cookiesPlain: cookies };
 };
 
 const decryptCookies = (stored: StoredNeteaseSession): Record<string, string> | undefined => {
   if (stored.cookiesEncrypted) {
     try {
       return JSON.parse(safeStorage.decryptString(Buffer.from(stored.cookiesEncrypted, 'base64')));
-    } catch (error) {
-      logger.warn('Failed to decrypt the stored NetEase session cookies.', { error });
+    } catch {
+      logger.warn('Failed to decrypt the stored NetEase session cookies.');
       return undefined;
     }
   }
@@ -70,8 +73,8 @@ const decryptCookies = (stored: StoredNeteaseSession): Record<string, string> | 
   if (legacyEncrypted) {
     try {
       cookie = safeStorage.decryptString(Buffer.from(legacyEncrypted, 'base64'));
-    } catch (error) {
-      logger.warn('Failed to decrypt the legacy NetEase session cookie.', { error });
+    } catch {
+      logger.warn('Failed to decrypt the legacy NetEase session cookie.');
       return undefined;
     }
   } else {
@@ -81,9 +84,8 @@ const decryptCookies = (stored: StoredNeteaseSession): Record<string, string> | 
   const migrated = cookieToJson(cookie);
   if (!migrated.MUSIC_U) return undefined;
 
-  logger.info('Migrated the NetEase session file to v2.');
-  // best-effort rewrite; the in-memory map is already usable even if the disk write fails.
-  void writeNeteaseSession(migrated, stored.profile).catch(() => undefined);
+  // Upgrade on the next successful write. Scheduling a write here recursively
+  // re-reads this same legacy file and can race logout.
   return migrated;
 };
 
@@ -91,12 +93,12 @@ const readJsonFile = async (filePath: string): Promise<StoredNeteaseSession | un
   try {
     const data = await fs.readFile(filePath, 'utf-8');
     const parsed = JSON.parse(data) as StoredNeteaseSession;
-    return parsed && typeof parsed === 'object' ? parsed : undefined;
+    if (parsed && typeof parsed === 'object') return parsed;
+    throw new Error('Invalid NetEase session.');
   } catch (error) {
     // Missing file is the normal first-run state, not worth logging loudly.
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-      logger.warn('Failed to read the NetEase session file.', { error, filePath });
-    return undefined;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new Error('NETEASE_SESSION_UNREADABLE');
   }
 };
 
@@ -118,15 +120,20 @@ const syncDeviceState = (cookies: Record<string, string>): void => {
 };
 
 /** Reads the decrypted cookie map straight from the file (no logged-in gating). */
-const readStoredCookies = async (): Promise<{
-  cookies: Record<string, string>;
-  profile?: NeteaseSessionProfile;
-} | undefined> => {
+const readStoredCookies = async (): Promise<
+  | {
+      cookies: Record<string, string>;
+      profile?: NeteaseSessionProfile;
+    }
+  | undefined
+> => {
   const stored = await readJsonFile(getSessionPath());
   if (!stored) return undefined;
 
   const cookies = decryptCookies(stored);
-  if (!cookies) return undefined;
+  if (!cookies || typeof cookies !== 'object' || Array.isArray(cookies)) {
+    throw new Error('NETEASE_SESSION_UNREADABLE');
+  }
 
   return { cookies, profile: stored.profile };
 };
@@ -140,11 +147,28 @@ export const readNeteaseSession = async (): Promise<StoredNeteaseSessionData | u
   return { cookies: stored.cookies, profile: stored.profile };
 };
 
-export const writeNeteaseSession = async (
+let pendingWrite = Promise.resolve();
+const serialize = (operation: () => Promise<void>) => {
+  const job = pendingWrite.then(operation);
+  pendingWrite = job.catch(() => undefined);
+  return job;
+};
+
+export const writeNeteaseSession = (
   cookie: string | Record<string, string>,
-  profile?: NeteaseSessionProfile
-): Promise<void> => {
+  profile?: NeteaseSessionProfile,
+  newLogin = false
+) => serialize(() => mergeSession(cookie, profile, newLogin));
+
+const mergeSession = async (
+  cookie: string | Record<string, string>,
+  profile?: NeteaseSessionProfile,
+  newLogin = false,
+  expected?: { session: string | undefined }
+) => {
   const current = await readStoredCookies();
+  // Check inside the write queue, after earlier login/logout operations finish.
+  if (expected && current?.cookies.MUSIC_U !== expected.session) return;
   const merged = {
     ...(current?.cookies ?? {}),
     ...(typeof cookie === 'string' ? cookieToJson(cookie) : cookie)
@@ -152,7 +176,7 @@ export const writeNeteaseSession = async (
   const next: StoredNeteaseSession = {
     version: 2,
     ...encryptCookies(merged),
-    profile: profile ?? current?.profile
+    profile: newLogin ? profile : (profile ?? current?.profile)
   };
 
   await writeSessionFile(next);
@@ -163,33 +187,33 @@ export const writeNeteaseSession = async (
 /** Merges a cookie patch (set-cookie lines and/or pre-parsed entries) into the stored session. */
 export const patchNeteaseSession = async (
   setCookie: string[],
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
+  expected?: { session: string | undefined }
 ): Promise<void> => {
   const patch = { ...parseSetCookie(setCookie), ...extra };
   if (!Object.keys(patch).length) return;
 
-  const stored = await readStoredCookies();
-  // No file yet (e.g. guest registration on first launch): the patch *is* the initial state.
-  await writeNeteaseSession({ ...(stored?.cookies ?? {}), ...patch }, stored?.profile);
+  await serialize(() => mergeSession(patch, undefined, false, expected));
 };
 
-export const updateNeteaseSessionProfile = async (profile: NeteaseSessionProfile): Promise<void> => {
-  const stored = await readStoredCookies();
-  if (!stored) return;
+export const updateNeteaseSessionProfile = (profile: NeteaseSessionProfile) =>
+  serialize(async () => {
+    const current = await readStoredCookies();
+    if (current?.cookies.MUSIC_U) await mergeSession({}, profile);
+  });
 
-  await writeNeteaseSession(stored.cookies, profile);
-};
-
-export const clearNeteaseSession = async (): Promise<void> => {
-  try {
-    await fs.rm(getSessionPath(), { force: true });
-    setAnonymousToken('');
-    resetXeapiKey();
-    logger.debug('Cleared the NetEase session file.');
-  } catch (error) {
-    logger.warn('Failed to clear the NetEase session file.', { error });
-  }
-};
+export const clearNeteaseSession = () =>
+  serialize(async () => {
+    try {
+      await fs.rm(getSessionPath(), { force: true });
+      setAnonymousToken('');
+      resetXeapiKey();
+      logger.debug('Cleared the NetEase session file.');
+    } catch (error) {
+      logger.warn('Failed to clear the NetEase session file.', { error });
+      throw error;
+    }
+  });
 
 /** The stored cookie map, or undefined when logged out. */
 export const readNeteaseSessionCookies = async (): Promise<Record<string, string> | undefined> =>

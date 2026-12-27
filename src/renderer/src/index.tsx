@@ -7,8 +7,9 @@ import { createRoot } from 'react-dom/client';
 import './i18n';
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
-
 import { initializeStore } from './store/store';
+
+document.documentElement.dataset.platform = window.api.properties.platform;
 
 // Create a new router instance
 export const queryClient = new QueryClient({
@@ -31,7 +32,9 @@ export const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadDelay: 100,
   defaultPreloadStaleTime: 0,
-  defaultViewTransition: true,
+  // macOS animates the window itself. Chromium cannot reuse a page snapshot across
+  // the viewport resize when leaving system fullscreen.
+  defaultViewTransition: window.api.properties.platform !== 'darwin',
   defaultPendingMs: 1000, // Show pending component if loader exceeds 1 second
   defaultPendingMinMs: 500, // Ensure pending component is shown for at least 500ms
   // hydrate: (dehydrated) => {
@@ -72,15 +75,13 @@ declare module '@tanstack/react-router' {
 const container = document.getElementById('root') as HTMLElement;
 const root = createRoot(container);
 
-router.subscribe('onRendered', () => {
-  // if (location.href.includes('/fullscreen-player')) {
-  //   return window.api.windowControls.changePlayerType('full');
-  // }
-  if (location.href.includes('/mini-player')) {
-    return window.api.windowControls.changePlayerType('mini');
-  }
-
-  return window.api.windowControls.changePlayerType('normal');
+// Restoring window bounds on every navigation can undo a recent user resize.
+let lastWindowMode: 'normal' | 'mini' | undefined;
+router.subscribe('onRendered', ({ toLocation }) => {
+  const mode = toLocation.pathname.startsWith('/mini-player') ? 'mini' : 'normal';
+  if (window.api.properties.platform === 'darwin' && mode === lastWindowMode) return;
+  lastWindowMode = mode;
+  return window.api.windowControls.changePlayerType(mode);
 });
 
 // Runs once the whole module graph has been evaluated: repairs/migrates the persisted

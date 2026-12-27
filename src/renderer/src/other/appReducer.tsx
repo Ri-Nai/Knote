@@ -3,7 +3,6 @@ import { type ReactNode } from 'react';
 export interface AppReducer {
   localStorage: LocalStorage;
   currentSongData: AudioPlayerData;
-  upNextSongData?: AudioPlayerData;
   promptMenuNavigationData: PromptMenuNavigationHistoryData;
   promptMenuData: {
     prompt?: ReactNode;
@@ -28,7 +27,6 @@ export type AppReducerStateActions =
   | { type: 'START_PLAY_STATE_CHANGE'; data: unknown }
   | { type: 'CURRENT_SONG_DATA_CHANGE'; data: AudioPlayerData }
   | { type: 'CURRENT_SONG_PALETTE_CHANGE'; data: PaletteData }
-  | { type: 'UP_NEXT_SONG_DATA_CHANGE'; data?: AudioPlayerData }
   | { type: 'CURRENT_SONG_PLAYBACK_STATE'; data: boolean }
   | { type: 'PROMPT_MENU_DATA_CHANGE'; data: PromptMenuNavigationHistoryData }
   | { type: 'ADD_NEW_NOTIFICATIONS'; data: AppNotification[] }
@@ -184,11 +182,6 @@ export const reducer = (state: AppReducer, action: AppReducerStateActions): AppR
           ...state.currentSongData,
           paletteData: action.data
         }
-      };
-    case 'UP_NEXT_SONG_DATA_CHANGE':
-      return {
-        ...state,
-        upNextSongData: action.data ?? state.upNextSongData
       };
     case 'CURRENT_SONG_PLAYBACK_STATE': {
       return {
@@ -379,7 +372,6 @@ export const createDefaultReducerData = (localStorage: LocalStorage): AppReducer
     playbackRate: localStorage.playback.playbackRate
   },
   currentSongData: {} as AudioPlayerData,
-  upNextSongData: {} as AudioPlayerData,
   localStorage,
   navigationHistory: {
     pageHistoryIndex: 0,

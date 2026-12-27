@@ -65,6 +65,7 @@ const useLyricsAnalysis = (options: UseLyricsAnalysisOptions) => {
     [inputLines]
   );
 
+  const artistKey = JSON.stringify(songArtists);
   const songKey = songPath && inputLines.length > 0 ? songPath : undefined;
 
   const completedLines = useMemo(
@@ -202,7 +203,7 @@ const useLyricsAnalysis = (options: UseLyricsAnalysisOptions) => {
     isAutoAnalysisEnabled,
     songKey,
     songTitle,
-    songArtists.join(','),
+    artistKey,
     inputLinesKey,
     i18n.language
   ]);

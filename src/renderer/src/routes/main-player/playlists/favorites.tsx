@@ -1,3 +1,5 @@
+import Button from '@renderer/components/Button';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import PlaylistInfoAndImgContainer from '@renderer/components/PlaylistsInfoPage/PlaylistInfoAndImgContainer';
 import Song from '@renderer/components/SongsPage/Song';
@@ -164,6 +166,19 @@ function FavoritesPlaylistInfoPage() {
       })
       .catch((err) => console.error(err));
   }, [sortingOrder]);
+
+  if (window.api.properties.platform === 'darwin' && !favoriteSongs.length) {
+    return (
+      <LibraryEmptyState
+        title={t('sideBar.starred')}
+        icon="favorite"
+        message={t('playlistsPage.starredEmpty')}
+        hint={t('playlistsPage.starredHint')}
+      >
+        <Button label={t('playlist.importSongs')} clickHandler={importSongsToFavorites} />
+      </LibraryEmptyState>
+    );
+  }
 
   return (
     <MainContainer

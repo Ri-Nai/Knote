@@ -54,6 +54,7 @@ const notificationsFromMainConfig: AppNotificationConfig[] = [
     trigger: [
       'FAILURE',
       'RESET_FAILED',
+      'RESYNC_INCOMPLETE',
       'OPEN_SONG_IN_EXPLORER_FAILED',
       'METADATA_UPDATE_FAILED',
       'LYRICS_FIND_FAILED',

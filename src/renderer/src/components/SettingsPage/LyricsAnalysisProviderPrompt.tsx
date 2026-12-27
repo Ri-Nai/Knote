@@ -1,14 +1,12 @@
 /* eslint-disable jsx-a11y/no-autofocus */
+import { DialogTitle } from '@headlessui/react';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LYRICS_ANALYSIS_DEFAULT_MODEL_ID } from '../../../../common/lyricsAnalysis';
+import { normalizeLyricsProviderURL } from '../../../../common/lyricsProviderURL';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Button from '../Button';
-
-/** Input styling shared with the other settings prompts (see NewPlaylistPrompt). */
-const inputClassName =
-  'bg-background-color-2! text-font-color-black dark:bg-dark-background-color-2! dark:text-font-color-white mt-2 w-full rounded-2xl border-[transparent] px-6 py-3 text-lg outline-hidden';
 
 /** A saved provider with its key field left blank; blank means "keep the stored key". */
 export type ProviderDraft = {
@@ -32,8 +30,8 @@ type LyricsAnalysisProviderPromptProps = {
 };
 
 /**
- * The create/edit form of a lyrics analysis provider, shown inside the prompt menu like the
- * other settings dialogs (new playlist, add music folders…).
+ * The create/edit form of a lyrics analysis provider, shown inside the prompt menu like the other
+ * settings dialogs (new playlist, add music folders…).
  */
 const LyricsAnalysisProviderPrompt = (props: LyricsAnalysisProviderPromptProps) => {
   const { profile, onSaved } = props;
@@ -56,6 +54,15 @@ const LyricsAnalysisProviderPrompt = (props: LyricsAnalysisProviderPromptProps) 
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<LyricsAnalysisProviderTestResult>();
 
+  const deepSeek = /^https:\/\/api\.deepseek\.com(?:\/v1)?\/?$/i.test(draft.baseURL.trim());
+  const endpoint = normalizeLyricsProviderURL(draft.baseURL);
+  const invalidURL = !!draft.baseURL.trim() && !endpoint;
+  const needsNewKey =
+    profile?.hasApiKey &&
+    normalizeLyricsProviderURL(profile.baseURL) !== endpoint &&
+    !draft.apiKey.trim();
+  const disabled = isSaving || isTesting || !endpoint || !!needsNewKey;
+
   const notify = (content: string, iconName = 'done') =>
     addNewNotifications([
       {
@@ -68,10 +75,7 @@ const LyricsAnalysisProviderPrompt = (props: LyricsAnalysisProviderPromptProps) 
     ]);
 
   const saveProfile = async () => {
-    if (!draft.baseURL.trim()) {
-      notify(t('lyricsAnalysis.settings.saveFailed'), 'error');
-      return;
-    }
+    if (disabled) return;
 
     setIsSaving(true);
 
@@ -89,14 +93,21 @@ const LyricsAnalysisProviderPrompt = (props: LyricsAnalysisProviderPromptProps) 
       changePromptMenuData(false);
       notify(t('lyricsAnalysis.settings.profileSaved'));
     } catch (error) {
-      console.error(error);
-      notify(t('lyricsAnalysis.settings.profileSaveFailed'), 'error');
+      notify(
+        t(
+          String(error).includes('SECURE_STORAGE_UNAVAILABLE')
+            ? 'lyricsAnalysis.settings.secureStorageUnavailable'
+            : 'lyricsAnalysis.settings.profileSaveFailed'
+        ),
+        'error'
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
   const testConnection = async () => {
+    if (disabled) return;
     setIsTesting(true);
     setTestResult(undefined);
 
@@ -121,151 +132,211 @@ const LyricsAnalysisProviderPrompt = (props: LyricsAnalysisProviderPromptProps) 
     }
   };
 
+  const limited = testResult?.statusCode === 429;
+  const limitHint =
+    testResult?.limitReason === 'quota'
+      ? t('lyricsAnalysis.settings.quotaHint')
+      : testResult?.limitReason === 'rate'
+        ? t('lyricsAnalysis.settings.rateHint')
+        : t('lyricsAnalysis.settings.limitHint');
+
+  const fields = [
+    {
+      key: 'name',
+      id: 'lyrics-analysis-profile-name',
+      type: 'text',
+      label: t('lyricsAnalysis.settings.name'),
+      placeholder: t('lyricsAnalysis.settings.namePlaceholder'),
+      hint: t('lyricsAnalysis.settings.nameHint')
+    },
+    {
+      key: 'baseURL',
+      id: 'lyrics-analysis-base-url',
+      type: 'url',
+      label: t('lyricsAnalysis.settings.baseURL'),
+      placeholder: 'https://api.openai.com/v1',
+      hint: t(
+        invalidURL ? 'lyricsAnalysis.settings.badEndpoint' : 'lyricsAnalysis.settings.baseURLHint'
+      )
+    },
+    {
+      key: 'apiKey',
+      id: 'lyrics-analysis-api-key',
+      type: 'password',
+      label: t('lyricsAnalysis.settings.apiKey'),
+      placeholder:
+        profile?.hasApiKey && !needsNewKey
+          ? t('lyricsAnalysis.settings.apiKeyStoredPlaceholder')
+          : 'sk-...',
+      hint: needsNewKey
+        ? t('lyricsAnalysis.settings.changedEndpoint')
+        : profile?.hasApiKey
+          ? t('lyricsAnalysis.settings.apiKeyStoredHint')
+          : t('lyricsAnalysis.settings.apiKeyHint')
+    },
+    {
+      key: 'modelId',
+      id: 'lyrics-analysis-model-id',
+      type: 'text',
+      label: t('lyricsAnalysis.settings.modelId'),
+      placeholder: LYRICS_ANALYSIS_DEFAULT_MODEL_ID,
+      hint: deepSeek
+        ? t('lyricsAnalysis.settings.deepSeekHint')
+        : t('lyricsAnalysis.settings.modelIdHint')
+    }
+  ] as const;
+
   return (
     <>
-      <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-8 flex items-center pr-4 text-3xl font-medium">
-        <span className="material-icons-round-outlined mr-2 text-4xl">
-          {profile ? 'edit' : 'add_link'}
+      <DialogTitle className="mb-5 flex items-center gap-3 text-2xl font-semibold">
+        <span
+          aria-hidden
+          className="material-icons-round-outlined bg-background-color-3/30 dark:bg-dark-background-color-3/15 text-font-color-highlight dark:text-dark-font-color-highlight grid size-10 place-items-center rounded-xl"
+        >
+          dns
         </span>
         {profile
           ? t('lyricsAnalysis.settings.editProfileTitle')
           : t('lyricsAnalysis.settings.newProfileTitle')}
-      </div>
+      </DialogTitle>
 
-      <ul className="marker:bg-font-color-highlight dark:marker:bg-dark-font-color-highlight list-none pl-0">
-        <li className="mb-6">
-          <label htmlFor="lyrics-analysis-profile-name" className="description">
-            {t('lyricsAnalysis.settings.name')}
-          </label>
-          <input
-            id="lyrics-analysis-profile-name"
-            type="text"
-            className={inputClassName}
-            placeholder={t('lyricsAnalysis.settings.namePlaceholder')}
-            value={draft.name}
-            // Read `value` before the updater: React may run it again later, when the event's
-            // `currentTarget` has already been reset to null.
-            onChange={(event) => {
-              const { value } = event.currentTarget;
-              setDraft((previous) => ({ ...previous, name: value }));
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-            autoFocus
-          />
-          <p className="mt-2 text-xs opacity-60">{t('lyricsAnalysis.settings.nameHint')}</p>
-        </li>
-
-        <li className="mb-6">
-          <label htmlFor="lyrics-analysis-base-url" className="description">
-            {t('lyricsAnalysis.settings.baseURL')}
-          </label>
-          <input
-            id="lyrics-analysis-base-url"
-            type="url"
-            className={inputClassName}
-            placeholder="https://api.openai.com/v1"
-            value={draft.baseURL}
-            onChange={(event) => {
-              const { value } = event.currentTarget;
-              setDraft((previous) => ({ ...previous, baseURL: value }));
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          />
-          <p className="mt-2 text-xs opacity-60">{t('lyricsAnalysis.settings.baseURLHint')}</p>
-        </li>
-
-        <li className="mb-6">
-          <label htmlFor="lyrics-analysis-api-key" className="description">
-            {t('lyricsAnalysis.settings.apiKey')}
-          </label>
-          <input
-            id="lyrics-analysis-api-key"
-            type="password"
-            autoComplete="off"
-            className={inputClassName}
-            placeholder={
-              profile ? t('lyricsAnalysis.settings.apiKeyStoredPlaceholder') : 'sk-...'
-            }
-            value={draft.apiKey}
-            onChange={(event) => {
-              const { value } = event.currentTarget;
-              setDraft((previous) => ({ ...previous, apiKey: value }));
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          />
-          <p className="mt-2 text-xs opacity-60">
-            {profile
-              ? t('lyricsAnalysis.settings.apiKeyStoredHint')
-              : t('lyricsAnalysis.settings.apiKeyHint')}
-          </p>
-        </li>
-
-        <li className="mb-6">
-          <label htmlFor="lyrics-analysis-model-id" className="description">
-            {t('lyricsAnalysis.settings.modelId')}
-          </label>
-          <input
-            id="lyrics-analysis-model-id"
-            type="text"
-            className={inputClassName}
-            placeholder={LYRICS_ANALYSIS_DEFAULT_MODEL_ID}
-            value={draft.modelId}
-            onChange={(event) => {
-              const { value } = event.currentTarget;
-              setDraft((previous) => ({ ...previous, modelId: value }));
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          />
-          <p className="mt-2 text-xs opacity-60">{t('lyricsAnalysis.settings.modelIdHint')}</p>
-        </li>
-      </ul>
+      <fieldset disabled={isTesting || isSaving} className="grid min-w-0 gap-4">
+        {!profile && (
+          <div className="provider-presets flex items-center justify-center gap-2">
+            <button
+              type="button"
+              aria-pressed={!deepSeek}
+              onClick={() => {
+                if (!deepSeek) return;
+                setDraft(emptyDraft);
+                setTestResult(undefined);
+              }}
+            >
+              {t('lyricsAnalysis.settings.customProvider')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={deepSeek}
+              onClick={() => {
+                if (deepSeek) return;
+                setDraft({
+                  name: 'DeepSeek',
+                  baseURL: 'https://api.deepseek.com',
+                  modelId: 'deepseek-flash',
+                  apiKey: ''
+                });
+                setTestResult(undefined);
+              }}
+            >
+              DeepSeek
+            </button>
+          </div>
+        )}
+        {fields.map(({ key, id, type, label, placeholder, hint }) => (
+          <div key={key} className="provider-field min-w-0">
+            <label htmlFor={id} className="text-base font-medium">
+              {label}
+            </label>
+            <input
+              id={id}
+              type={type}
+              aria-describedby={id + '-hint'}
+              aria-invalid={key === 'baseURL' && invalidURL}
+              placeholder={placeholder}
+              value={draft[key]}
+              autoFocus={key === 'name'}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                const { value } = event.currentTarget;
+                setTestResult(undefined);
+                setDraft((previous) => ({
+                  ...previous,
+                  [key]: value,
+                  // Never carry a newly typed credential to a different endpoint.
+                  ...(key === 'baseURL' &&
+                  previous.baseURL.trim() &&
+                  normalizeLyricsProviderURL(previous.baseURL) !== normalizeLyricsProviderURL(value)
+                    ? { apiKey: '' }
+                    : {})
+                }));
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            />
+            <p id={id + '-hint'} className="mt-1 text-sm opacity-70">
+              {hint}
+            </p>
+          </div>
+        ))}
+      </fieldset>
 
       {testResult && (
         <div
-          className={`test-result mt-6 rounded-xl px-4 py-3 text-sm ${
+          role="status"
+          className={`test-result mt-5 rounded-xl px-4 py-3 text-base ${
             testResult.ok
-              ? 'bg-background-color-3/15 text-font-color-highlight dark:bg-dark-background-color-3/15 dark:text-dark-font-color-highlight'
-              : // The project's danger token doubles as its only error colour (danger-btn, ErrorPrompt).
-                'bg-font-color-crimson/15 text-font-color-crimson dark:bg-font-color-crimson/15 dark:text-font-color-crimson'
+              ? 'bg-background-color-3/20 dark:bg-dark-background-color-3/10'
+              : limited
+                ? 'bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                : 'bg-rose-500/10 text-rose-900 dark:text-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 font-medium">
-            <span className="material-icons-round-outlined text-lg">
-              {testResult.ok ? 'check_circle' : 'error'}
+          <div className="flex flex-wrap items-center gap-2 font-medium">
+            <span aria-hidden className="material-icons-round-outlined text-xl">
+              {testResult.ok ? 'check_circle' : limited ? 'schedule' : 'error'}
             </span>
             {testResult.ok
               ? t('lyricsAnalysis.settings.testSucceeded')
-              : t('lyricsAnalysis.settings.testFailed')}
-            {testResult.statusCode ? ` (HTTP ${testResult.statusCode})` : ''}
+              : limited
+                ? t('lyricsAnalysis.settings.limitTitle')
+                : t('lyricsAnalysis.settings.testFailed')}
+            {testResult.statusCode && <span className="text-sm">HTTP {testResult.statusCode}</span>}
+            <span className="ml-auto text-sm font-normal tabular-nums">
+              {t('lyricsAnalysis.settings.latency', { ms: testResult.latencyMs })}
+            </span>
           </div>
-          <p className="mt-1 opacity-80">{testResult.message}</p>
-          <p className="mt-1 text-xs opacity-60">
-            {t('lyricsAnalysis.settings.latency', { ms: testResult.latencyMs })}
-          </p>
+          {!testResult.ok && (
+            <p className="mt-1 text-sm leading-relaxed wrap-anywhere">
+              {limited ? limitHint : testResult.message}
+              {limited && !!testResult.retryAfterMs && Number.isFinite(testResult.retryAfterMs) && (
+                <>
+                  {' '}
+                  {t('lyricsAnalysis.settings.retryAfter', {
+                    seconds: Math.ceil(testResult.retryAfterMs / 1000)
+                  })}
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
 
-      <div className="buttons-container flex items-center justify-end">
+      <div className="buttons-container mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-current/10 pt-5">
         <Button
-          label={t('lyricsAnalysis.settings.testConnection')}
-          iconName="wifi_tethering"
-          iconClassName="material-icons-round-outlined"
-          isDisabled={isTesting}
-          className="bg-transparent! dark:bg-transparent!"
+          label={
+            isTesting
+              ? t('lyricsAnalysis.settings.testing')
+              : t('lyricsAnalysis.settings.testConnection')
+          }
+          iconName={window.api.properties.platform === 'darwin' ? undefined : 'wifi_tethering'}
+          iconClassName="material-icons-round-outlined mr-2!"
+          isDisabled={disabled || (!draft.apiKey.trim() && !profile?.hasApiKey)}
+          className="mr-auto rounded-lg border-transparent bg-transparent text-base dark:border-transparent dark:bg-transparent"
           clickHandler={() => void testConnection()}
         />
         <Button
           label={t('common.cancel')}
-          iconName="close"
-          className="mr-4"
+          className="mr-0 rounded-lg border border-current/15 px-6 py-3 text-base dark:border-current/15"
           clickHandler={() => changePromptMenuData(false)}
         />
         <Button
           label={t('lyricsAnalysis.settings.save')}
-          iconName="save"
-          iconClassName="material-icons-round-outlined"
-          isDisabled={isSaving}
-          className="bg-background-color-3! text-font-color-black! dark:bg-dark-background-color-3! dark:text-font-color-black!"
+          isDisabled={disabled}
+          className={
+            window.api.properties.platform === 'darwin'
+              ? 'mr-0'
+              : 'bg-font-color-highlight! text-font-color-white! dark:bg-dark-background-color-3! dark:text-font-color-black! mr-0 rounded-lg border-0 px-7 py-3 text-base font-medium hover:brightness-95'
+          }
           clickHandler={() => void saveProfile()}
         />
       </div>

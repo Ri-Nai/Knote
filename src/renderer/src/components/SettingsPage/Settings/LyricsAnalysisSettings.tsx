@@ -1,8 +1,7 @@
-import { lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-
 import { store } from '@renderer/store/store';
 import { useStore } from '@tanstack/react-store';
+import { lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { AppUpdateContext } from '../../../contexts/AppUpdateContext';
 import storage from '../../../utils/localStorage';
@@ -57,9 +56,9 @@ const ProfileRow = (props: ProfileRowProps) => {
 
   return (
     <li
-      className={`provider-profile-row dark:text-font-color-white group flex w-full cursor-pointer items-center justify-between rounded-md px-4 py-2 -outline-offset-2 transition-colors focus-visible:!outline ${
+      className={`provider-profile-row dark:text-font-color-white group flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-3 -outline-offset-2 transition-colors focus-visible:!outline ${
         profile.isActive
-          ? 'bg-background-color-3/90! text-font-color-black! dark:bg-dark-background-color-3/90! dark:text-font-color-black!'
+          ? 'bg-background-color-3/25 dark:bg-dark-background-color-3/10'
           : 'hover:bg-background-color-2! dark:hover:bg-dark-background-color-2!'
       }`}
       data-profile-id={profile.id}
@@ -83,12 +82,12 @@ const ProfileRow = (props: ProfileRowProps) => {
           <span className="provider-profile-name truncate font-medium" title={profile.name}>
             {profile.name}
             {profile.isActive && (
-              <span className="text-font-color-highlight dark:text-dark-font-color-highlight ml-3 text-xs font-thin">
+              <span className="text-font-color-highlight dark:text-dark-font-color-highlight ml-3 text-sm font-normal">
                 {t('lyricsAnalysis.settings.active')}
               </span>
             )}
           </span>
-          <div className="flex min-w-0 items-center text-xs font-thin opacity-75">
+          <div className="flex min-w-0 items-center text-sm font-normal opacity-75">
             <span className="provider-profile-base-url mr-2 truncate" title={profile.baseURL}>
               {profile.baseURL}
             </span>
@@ -98,7 +97,7 @@ const ProfileRow = (props: ProfileRowProps) => {
             </span>
           </div>
           {profile.hasApiKey && (
-            <div className="provider-profile-key mt-0.5 flex min-w-0 items-center text-xs font-thin opacity-75">
+            <div className="provider-profile-key mt-0.5 flex min-w-0 items-center text-sm font-normal opacity-75">
               <span className="truncate font-mono">
                 {revealedKey ?? profile.apiKeyHint ?? t('lyricsAnalysis.settings.apiKeyNotSet')}
               </span>
@@ -107,15 +106,17 @@ const ProfileRow = (props: ProfileRowProps) => {
         </div>
       </div>
 
-      <div className="provider-profile-states-container flex">
+      <div className="provider-profile-states-container ml-3 flex shrink-0 items-center gap-2">
         {profile.hasApiKey && (
           <>
             <Button
-              className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 ml-4 rounded-full! border-none! p-1!"
+              className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 m-0! rounded-full! border-none! p-1!"
               iconName={revealedKey ? 'visibility_off' : 'visibility'}
               iconClassName="text-2xl! leading-none!"
               tooltipLabel={
-                revealedKey ? t('lyricsAnalysis.settings.hideKey') : t('lyricsAnalysis.settings.revealKey')
+                revealedKey
+                  ? t('lyricsAnalysis.settings.hideKey')
+                  : t('lyricsAnalysis.settings.revealKey')
               }
               clickHandler={(e) => {
                 e.stopPropagation();
@@ -123,7 +124,7 @@ const ProfileRow = (props: ProfileRowProps) => {
               }}
             />
             <Button
-              className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 ml-4 rounded-full! border-none! p-1!"
+              className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 m-0! rounded-full! border-none! p-1!"
               iconName="content_copy"
               iconClassName="text-2xl! leading-none!"
               tooltipLabel={t('lyricsAnalysis.settings.copyKey')}
@@ -135,7 +136,7 @@ const ProfileRow = (props: ProfileRowProps) => {
           </>
         )}
         <Button
-          className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 ml-4 rounded-full! border-none! p-1!"
+          className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 m-0! rounded-full! border-none! p-1!"
           iconName="edit"
           iconClassName="text-2xl! leading-none!"
           tooltipLabel={t('lyricsAnalysis.settings.editProfile')}
@@ -145,7 +146,7 @@ const ProfileRow = (props: ProfileRowProps) => {
           }}
         />
         <Button
-          className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 text-font-color-crimson! dark:text-font-color-crimson! ml-4 rounded-full! border-none! p-1!"
+          className="group-hover:bg-background-color-1 dark:group-hover:bg-dark-background-color-1 text-font-color-crimson! dark:text-font-color-crimson! m-0! rounded-full! border-none! p-1!"
           iconName="delete"
           iconClassName="text-2xl! leading-none!"
           tooltipLabel={t('lyricsAnalysis.settings.deleteProfile')}
@@ -213,10 +214,7 @@ const LyricsAnalysisSettings = () => {
   const editProfile = (profile: LyricsAnalysisProviderProfile) => {
     changePromptMenuData(
       true,
-      <LyricsAnalysisProviderPrompt
-        profile={profile}
-        onSaved={setProfilesState}
-      />,
+      <LyricsAnalysisProviderPrompt profile={profile} onSaved={setProfilesState} />,
       'lyrics-analysis-provider-prompt'
     );
   };
@@ -275,17 +273,24 @@ const LyricsAnalysisSettings = () => {
       <ul className="marker:bg-font-color-highlight dark:marker:bg-dark-font-color-highlight list-disc pl-6">
         <li className="lyrics-analysis-auto-analysis mb-6">
           <div className="secondary-container auto-analyze-lyrics mb-4">
-            <Checkbox
-              id="autoAnalyzeLyricsWithAi"
-              isChecked={isAutoAnalysisEnabled}
-              checkedStateUpdateFunction={(state) =>
-                storage.preferences.setPreferences('autoAnalyzeLyricsWithAi', state)
-              }
-              labelContent={t('lyricsAnalysis.settings.autoAnalyze')}
-            />
+            {window.api.properties.platform === 'darwin' ? (
+              <p className="description">{t('lyricsAnalysis.manual.explain')}</p>
+            ) : (
+              <Checkbox
+                id="autoAnalyzeLyricsWithAi"
+                isChecked={isAutoAnalysisEnabled}
+                checkedStateUpdateFunction={(state) =>
+                  storage.preferences.setPreferences('autoAnalyzeLyricsWithAi', state)
+                }
+                labelContent={t('lyricsAnalysis.settings.autoAnalyze')}
+              />
+            )}
           </div>
         </li>
         <li className="lyrics-analysis-providers mb-6">
+          {window.api.properties.platform === 'darwin' && (
+            <h3>{t('lyricsAnalysis.settings.profiles')}</h3>
+          )}
           <div className="description">{t('lyricsAnalysis.settings.profilesDescription')}</div>
           <div className="mt-4">
             {profilesState.profiles.length > 0 ? (

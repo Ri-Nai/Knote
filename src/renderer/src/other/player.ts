@@ -1,10 +1,13 @@
+import { tryDecodeNeteaseSongId } from '@common/netease';
 import type { Subscription } from '@tanstack/react-store';
 
-import { tryDecodeNeteaseSongId } from '@common/netease';
 import { dispatch, store } from '../store/store';
-import storage from '../utils/localStorage';
 import { equalizerBandHertzData } from './equalizerData';
-import { buildNeteasePlayerSongData, isNeteasePlaybackBlockedError, notifyNeteaseBlock } from './neteasePlayback';
+import {
+  buildNeteasePlayerSongData,
+  isNeteasePlaybackBlockedError,
+  notifyNeteaseBlock
+} from './neteasePlayback';
 import PlayerQueue from './playerQueue';
 
 const AUDIO_FADE_DURATION = 250;
@@ -49,7 +52,14 @@ class AudioPlayer {
   unsubscribeFunc: Subscription;
 
   private repeatMode: 'off' | 'one' | 'all' = 'off';
-  private pendingAutoPlay: boolean = false;
+  private pendingAutoPlay = false;
+  private source?: AbortController;
+  get sourceVersion() {
+    return this.source?.signal;
+  }
+  private resolving = false;
+  private fadeVersion = 0;
+  private fadingOut = false;
 
   constructor(queue: PlayerQueue) {
     this.listeners = new Map();
@@ -67,10 +77,12 @@ class AudioPlayer {
     this.equalizerBands = new Map();
     this.gainNode = this.currentContext.createGain();
 
-    this.currentVolume = this.audio.volume;
+    this.currentVolume = this.audio.volume * 100;
 
     this.unsubscribeFunc = this.subscribeToStoreEvents();
     this.initializeEqualizer();
+    this.updatePlayerVolume(store.state.player.volume);
+    this.syncRepeatModeFromStore(store.state.player.isRepeating);
     this.setupQueueIntegration();
     this.setupAudioEventListeners();
   }
@@ -80,32 +92,27 @@ class AudioPlayer {
    * changes. Propagates queue events through player for convenience.
    */
   private setupQueueIntegration() {
-    // React to queue position changes - load the new song
+    // Moving the cursor while reordering, restoring or editing a queue is
+    // bookkeeping. Only explicit navigation should replace the audio source.
     this.queue.on('positionChange', () => {
+      if (!this.pendingAutoPlay) return;
+      this.pendingAutoPlay = false;
       const songId = this.queue.currentSongId;
-      const willAutoPlay = this.pendingAutoPlay;
-      console.log('[AudioPlayer.positionChange]', {
-        position: this.queue.position,
-        songId,
-        willLoad: !!songId,
-        pendingAutoPlay: willAutoPlay
+      if (songId === null) return;
+      const loading = this.loadSong(songId, { autoPlay: true });
+      const source = this.source;
+      void loading.catch((error) => {
+        if (source?.signal.aborted) return;
+        this.audio.pause();
+        if (isNeteasePlaybackBlockedError(error)) {
+          notifyNeteaseBlock(error);
+          return;
+        }
+        // A failed old request must never skip a newer selection.
+        if (this.queue.hasNext && this.queue.currentSongId === songId) {
+          void this.skipForward();
+        }
       });
-      if (songId) {
-        this.loadSong(songId, { autoPlay: willAutoPlay }).catch((err) => {
-          console.error('[AudioPlayer.positionChange] Failed to load song:', err);
-          // Typed NetEase blocks (VIP paywall / trial off) stop the queue instead of spinning
-          // through the rest of it; the corner notification comes from the registered sink.
-          if (isNeteasePlaybackBlockedError(err)) {
-            notifyNeteaseBlock(err);
-            return;
-          }
-          if (this.queue.hasNext) {
-            this.pendingAutoPlay = willAutoPlay;
-            setTimeout(() => this.queue.moveToNext(), 0);
-          }
-        });
-        this.pendingAutoPlay = false; // Reset after use
-      }
     });
 
     // Propagate queue change events through player
@@ -124,7 +131,9 @@ class AudioPlayer {
    * errors, etc.
    */
   private setupAudioEventListeners() {
-    this.audio.addEventListener('ended', () => this.handleSongEnd());
+    this.audio.addEventListener('ended', () => {
+      if (!this.resolving) void this.handleSongEnd().catch((error) => this.emit('error', error));
+    });
 
     this.audio.addEventListener('timeupdate', () => {
       this.emit('timeUpdate', this.audio.currentTime);
@@ -183,114 +192,70 @@ class AudioPlayer {
     }
   }
 
-  /**
-   * Loads a song into the audio element. Fetches song data from API if songId is provided, or uses
-   * provided songData. Sets up audio source and dispatches events.
-   *
-   * @param songIdOrData - The ID of the song to load or the song data object
-   * @param options - Optional configuration for song loading
-   * @returns Promise resolving to the song data
-   */
+  cancelSongLoad() {
+    this.source?.abort();
+    this.resolving = false;
+    this.fadeVersion += 1;
+    this.fadingOut = false;
+  }
+
+  /** One owner per source, from metadata resolution through deferred autoplay. */
   private async loadSong(
-    songIdOrData: number | AudioPlayerData,
-    options?: { autoPlay?: boolean; updateStore?: boolean }
-  ): Promise<AudioPlayerData> {
-    let songData: AudioPlayerData;
-
+    songId: number,
+    { autoPlay, resumeAt = 0 }: { autoPlay: boolean; resumeAt?: number }
+  ): Promise<AudioPlayerData | undefined> {
+    this.cancelSongLoad();
+    this.source = new AbortController();
+    const { signal } = this.source;
+    this.resolving = true;
     try {
-      if (typeof songIdOrData === 'number') {
-        // Negative ids are NetEase sentinels; synthesize their player data from the API.
-        const neteaseId = tryDecodeNeteaseSongId(songIdOrData);
-        if (neteaseId !== null) {
-          songData = await buildNeteasePlayerSongData(neteaseId);
-        } else {
-          // Fetch song data if ID provided (may throw if file not found)
-          songData = await window.api.audioLibraryControls.getSong(songIdOrData);
-        }
-      } else if (
-        typeof songIdOrData.songId === 'number' &&
-        songIdOrData.path === '' &&
-        tryDecodeNeteaseSongId(songIdOrData.songId) !== null
-      ) {
-        // A bare summary was passed through: resolve its stream path now.
-        songData = await buildNeteasePlayerSongData(tryDecodeNeteaseSongId(songIdOrData.songId)!);
-      } else {
-        // Use provided song data
-        songData = songIdOrData;
-      }
+      const neteaseId = tryDecodeNeteaseSongId(songId);
+      const songData =
+        neteaseId !== null
+          ? await buildNeteasePlayerSongData(neteaseId)
+          : await window.api.audioLibraryControls.getSong(songId);
+      if (signal.aborted) return undefined;
 
-      console.log('[AudioPlayer.loadSong]', {
-        songId: songData.songId,
-        options
-      });
-
-      // Update store with current song data if requested
-      if (options?.updateStore !== false) {
-        dispatch({ type: 'CURRENT_SONG_DATA_CHANGE', data: songData });
-
-        // Update localStorage
-        storage.playback.setCurrentSongOptions('songId', songData.songId);
-      }
-
-      // Set audio source with a single cache-busting timestamp.
-      const audioSourceUrl = new URL(songData.path);
-      audioSourceUrl.searchParams.set('ts', `${Date.now()}`);
-      this.audio.src = audioSourceUrl.toString();
-
-      // Load is synchronous, no need to await
+      const url = new URL(songData.path);
+      url.searchParams.set('ts', String(Date.now()));
+      this.audio.src = url.toString();
       this.audio.load();
+      this.updatePlaybackRate(store.state.player.playbackRate);
+      dispatch({ type: 'CURRENT_SONG_DATA_CHANGE', data: songData });
 
-      // Set up auto-play if requested
-      if (options?.autoPlay) {
-        // Check if audio is already ready to play (cached/buffered)
-        if (this.audio.readyState >= 3) {
-          // HAVE_FUTURE_DATA or HAVE_ENOUGH_DATA - ready to play
-          this.play().catch((err) =>
-            console.error('[AudioPlayer] Immediate auto-play failed:', err)
-          );
-        } else {
-          // Wait for canplay event
-          const autoPlayHandler = () => {
-            this.play().catch((err) =>
-              console.error('[AudioPlayer] Auto-play on canplay failed:', err)
-            );
-            this.audio.removeEventListener('canplay', autoPlayHandler);
-          };
-          this.audio.addEventListener('canplay', autoPlayHandler);
-        }
+      if (resumeAt > 0 && Number.isFinite(resumeAt)) {
+        const restore = () => {
+          if (resumeAt < this.audio.duration) this.audio.currentTime = resumeAt;
+        };
+        if (this.audio.readyState >= 1) restore();
+        else this.audio.addEventListener('loadedmetadata', restore, { once: true, signal });
       }
 
-      // Dispatch custom track change event
-      const trackChangeEvent = new CustomEvent('player/trackchange', {
-        detail: songData.songId
-      });
-      this.audio.dispatchEvent(trackChangeEvent);
+      if (autoPlay) {
+        const start = () => {
+          void this.play().catch((error) => {
+            if (!signal.aborted) this.emit('error', error);
+          });
+        };
+        if (this.audio.readyState >= 3) start();
+        else this.audio.addEventListener('canplay', start, { once: true, signal });
+      }
 
+      this.audio.dispatchEvent(new CustomEvent('player/trackchange', { detail: songData.songId }));
       this.emit('songLoaded', songData);
-      console.log('[AudioPlayer.loadSong.done]', {
-        songId: songData.songId,
-        title: songData.title
-      });
-
       return songData;
     } catch (error) {
-      const failedSongId = typeof songIdOrData === 'number' ? songIdOrData : songIdOrData.songId;
-      console.error(
-        `Failed to load song (ID: ${failedSongId}):`,
-        error instanceof Error ? error.message : error
-      );
-      this.emit('loadError', { songId: failedSongId ?? 0, error });
-      throw error; // Re-throw for caller to handle
+      if (signal.aborted) return undefined;
+      this.emit('loadError', { songId, error });
+      throw error;
+    } finally {
+      if (!signal.aborted) this.resolving = false;
     }
   }
 
-  /**
-   * Loads and optionally plays a song by ID. NetEase sentinel ids are resolved by `loadSong`; the
-   * library path handles everything else.
-   */
-
   /** Cleans up resources and event listeners. Should be called when player is no longer needed. */
   destroy() {
+    this.cancelSongLoad();
     if (this.unsubscribeFunc) this.unsubscribeFunc.unsubscribe();
     this.queue.removeAllListeners();
     this.removeAllListeners();
@@ -342,37 +307,21 @@ class AudioPlayer {
     this.listeners.clear();
   }
 
-  private fadeOutAudio(): Promise<void> {
-    return new Promise((resolve) => {
-      const currentTime = this.currentContext.currentTime;
-      const targetVolume = 0.001; // Very low but not zero to avoid clicks
-      const fadeDuration = AUDIO_FADE_DURATION / 1000; // Convert to seconds
-
-      this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, currentTime);
-      this.gainNode.gain.exponentialRampToValueAtTime(targetVolume, currentTime + fadeDuration);
-
-      // Schedule pause after fade completes
-      setTimeout(() => {
-        this.audio.pause();
-        resolve(undefined);
-      }, AUDIO_FADE_DURATION);
-    });
-  }
-
-  private fadeInAudio(): Promise<void> {
-    return new Promise((resolve) => {
-      const currentTime = this.currentContext.currentTime;
-      const targetVolume = this.currentVolume / 100;
-      const fadeDuration = AUDIO_FADE_DURATION / 1000; // Convert to seconds
-
-      this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, currentTime);
-      this.gainNode.gain.exponentialRampToValueAtTime(targetVolume, currentTime + fadeDuration);
-
-      // Resolve after fade completes
-      setTimeout(() => {
-        resolve(undefined);
-      }, AUDIO_FADE_DURATION);
-    });
+  // The element owns the user's volume. Applying it again to gain squared
+  // the effective volume and made exponential fades to volume zero throw.
+  private async fade(pausing: boolean): Promise<void> {
+    const version = ++this.fadeVersion;
+    this.fadingOut = pausing;
+    const now = this.currentContext.currentTime;
+    const gain = this.gainNode.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(pausing ? 0 : 1, now + AUDIO_FADE_DURATION / 1000);
+    await new Promise<void>((resolve) => setTimeout(resolve, AUDIO_FADE_DURATION));
+    if (version === this.fadeVersion && pausing) {
+      this.fadingOut = false;
+      this.audio.pause();
+    }
   }
 
   private initializeEqualizer() {
@@ -446,14 +395,19 @@ class AudioPlayer {
   // ========== PUBLIC PLAYBACK CONTROLS ==========
 
   /** Starts or resumes audio playback with fade-in effect. */
-  play() {
-    this.audio.play();
-    return this.fadeInAudio();
+  async play() {
+    try {
+      await Promise.all([this.audio.play(), this.fade(false)]);
+    } catch (error) {
+      // Browser play promises are interrupted normally by pause or source replacement.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error;
+    }
   }
 
   /** Pauses audio playback with fade-out effect. */
   pause() {
-    return this.fadeOutAudio();
+    this.cancelSongLoad();
+    return this.fade(true);
   }
 
   /**
@@ -463,7 +417,7 @@ class AudioPlayer {
    * @returns Promise that resolves when fade completes
    */
   async togglePlayback(forcePlay?: boolean): Promise<void> {
-    const shouldPlay = forcePlay !== undefined ? forcePlay : this.audio.paused;
+    const shouldPlay = forcePlay !== undefined ? forcePlay : this.audio.paused || this.fadingOut;
 
     if (shouldPlay) {
       if (this.audio.readyState > 0) {
@@ -496,23 +450,19 @@ class AudioPlayer {
     options: {
       autoPlay?: boolean;
       recordListening?: boolean;
+      resumeAt?: number;
       onError?: (error: unknown) => void;
     } = {}
   ): Promise<void> {
     const { autoPlay = true, recordListening = true, onError } = options;
 
     try {
-      console.log('[AudioPlayer.playSongById]', { songId, autoPlay });
-
-      // Fetch song data once. NetEase sentinel ids resolve inside loadSong; pass them straight
-      // through instead of asking the library (which cannot answer for foreign ids).
-      const isNeteaseSong = tryDecodeNeteaseSongId(songId) !== null;
-      const songData = isNeteaseSong
-        ? await buildNeteasePlayerSongData(tryDecodeNeteaseSongId(songId)!)
-        : await window.api.audioLibraryControls.getSong(songId);
-
-      // Load song with store updates
-      await this.loadSong(songData, { autoPlay, updateStore: true });
+      if (this.queue.currentSongId !== songId) {
+        const index = this.queue.getPositionOfSongId(songId);
+        if (index >= 0) this.queue.moveToPosition(index);
+      }
+      const songData = await this.loadSong(songId, { autoPlay, resumeAt: options.resumeAt });
+      if (!songData) return;
 
       // Record listening data if requested
       if (recordListening) {
@@ -568,7 +518,7 @@ class AudioPlayer {
       });
     } else if (this.repeatMode === 'all' && this.queue.length > 0) {
       this.pendingAutoPlay = true; // Auto-play when restarting queue
-      this.queue.moveToStart();
+      this.queue.moveToPosition(0);
     } else if (this.queue.isEmpty) {
       console.log('[AudioPlayer.skipForward] Queue is empty.');
     }
@@ -587,7 +537,7 @@ class AudioPlayer {
     });
 
     // If more than 5 seconds into song, restart it
-    if (this.audio.currentTime > 5) {
+    if (!this.resolving && this.audio.currentTime > 5) {
       this.audio.currentTime = 0;
       return;
     }
@@ -600,12 +550,12 @@ class AudioPlayer {
       } else {
         // At first song, restart it
         this.pendingAutoPlay = true;
-        this.queue.moveToStart();
+        this.queue.moveToPosition(0);
       }
     } else if (this.queue.length > 0) {
       // No current song but queue has songs, play first
       this.pendingAutoPlay = true;
-      this.queue.moveToStart();
+      this.queue.moveToPosition(0);
     }
   }
 
@@ -617,7 +567,7 @@ class AudioPlayer {
    */
   playNext() {
     if (this.queue.hasNext) {
-      this.queue.moveToNext();
+      this.playSongAtPosition(this.queue.position + 1);
     }
   }
 
@@ -629,7 +579,7 @@ class AudioPlayer {
    */
   playPrevious() {
     if (this.queue.hasPrevious) {
-      this.queue.moveToPrevious();
+      this.playSongAtPosition(this.queue.position - 1);
     }
   }
 
@@ -642,6 +592,7 @@ class AudioPlayer {
     this.pendingAutoPlay = true; // Auto-play when manually selecting a position
     const moved = this.queue.moveToPosition(position);
     if (!moved) {
+      this.pendingAutoPlay = false;
       console.error('[AudioPlayer.playSongAtPosition] Failed to move to position:', position);
     }
     // Song will be auto-loaded via queue's positionChange event
@@ -700,7 +651,6 @@ class AudioPlayer {
   set volume(volume: number) {
     this.currentVolume = volume * 100;
     this.audio.volume = volume;
-    this.gainNode.gain.value = volume;
   }
 
   /** Gets the muted state. */
@@ -711,7 +661,6 @@ class AudioPlayer {
   /** Sets the muted state. */
   set muted(value: boolean) {
     this.audio.muted = value;
-    this.gainNode.gain.value = value ? 0 : this.volume;
   }
 
   /** Gets the current playback rate. */

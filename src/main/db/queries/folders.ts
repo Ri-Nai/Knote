@@ -1,6 +1,6 @@
 import { basename } from 'path';
 
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import { db } from '../db';
 import { musicFolders } from '../schema';
@@ -15,199 +15,95 @@ export const getFolderFromPath = async (path: string, trx: DB | DBTransaction = 
   return data.at(0);
 };
 
+type FolderRow = typeof musicFolders.$inferSelect;
+
+// Assemble the tree from a single transaction snapshot. Children need not arrive after parents.
+function folderTree<Row extends FolderRow, Node extends FolderStructure>(
+  rows: Row[],
+  create: (row: Row) => Node,
+  parentId: number | null = null
+): Node[] {
+  const nodes = new Map(rows.map((row) => [row.id, create(row)]));
+  const roots: Node[] = [];
+  for (const row of rows) {
+    const node = nodes.get(row.id)!;
+    if (row.parentId === parentId) roots.push(node);
+    else if (row.parentId !== null) nodes.get(row.parentId)?.subFolders.push(node);
+  }
+  return roots;
+}
+
+const toStructure = (row: FolderRow): FolderStructure => ({
+  path: row.path,
+  stats: {
+    lastModifiedDate: row.lastModifiedAt ?? row.updatedAt,
+    lastChangedDate: row.lastChangedAt ?? row.updatedAt,
+    fileCreatedDate: row.folderCreatedAt ?? row.createdAt,
+    lastParsedDate: row.lastParsedAt ?? row.updatedAt
+  },
+  subFolders: []
+});
+
 export const getFolderStructure = async (
   parentId: number | null = null,
   trx: DB | DBTransaction = db
-): Promise<FolderStructure[]> => {
-  // Fetch folders with the given parentId
-  const folders = await trx
-    .select()
-    .from(musicFolders)
-    .where(parentId === null ? isNull(musicFolders.parentId) : eq(musicFolders.parentId, parentId));
+) => folderTree(await getAllFolders(trx), toStructure, parentId);
 
-  const result: FolderStructure[] = [];
-
-  for (const folder of folders) {
-    const subFolders = await getFolderStructure(folder.id);
-
-    result.push({
-      path: folder.path,
-      stats: {
-        lastModifiedDate: folder.lastModifiedAt!,
-        lastChangedDate: folder.lastChangedAt!,
-        fileCreatedDate: folder.folderCreatedAt!,
-        lastParsedDate: folder.lastParsedAt!
-      },
-      subFolders
-    });
-  }
-
-  return result;
-};
-
-export const getAllFolderStructures = async (
-  trx: DB | DBTransaction = db
-): Promise<FolderStructure[]> => {
-  const rootFolders = await trx.select().from(musicFolders).where(isNull(musicFolders.parentId));
-
-  const structures = await Promise.all(
-    rootFolders.map(async (folder) => ({
-      path: folder.path,
-      stats: {
-        lastModifiedDate: folder.lastModifiedAt!,
-        lastChangedDate: folder.lastChangedAt!,
-        fileCreatedDate: folder.folderCreatedAt!,
-        lastParsedDate: folder.lastParsedAt!
-      },
-      subFolders: await getFolderStructure(folder.id, trx)
-    }))
-  );
-
-  return structures;
-};
+export const getAllFolderStructures = (trx: DB | DBTransaction = db) =>
+  getFolderStructure(null, trx);
 
 export const saveAllFolderStructures = async (
   structures: FolderStructure[],
   trx: DBTransaction
 ) => {
-  const addedFolders: (typeof musicFolders.$inferSelect)[] = [];
-  const updatedFolders: (typeof musicFolders.$inferSelect)[] = [];
+  const addedFolders: FolderRow[] = [];
+  const updatedFolders: FolderRow[] = [];
+  const byPath = new Map((await getAllFolders(trx)).map((row) => [row.path, row]));
+  const save = async (structure: FolderStructure, parentId: number | null) => {
+    const current = byPath.get(structure.path);
+    const values = {
+      name: basename(structure.path),
+      path: structure.path,
+      lastModifiedAt: structure.stats.lastModifiedDate,
+      lastChangedAt: structure.stats.lastChangedDate,
+      folderCreatedAt: structure.stats.fileCreatedDate,
+      lastParsedAt: structure.stats.lastParsedDate,
+      parentId
+    };
 
-  for (const structure of structures) {
-    const result = await createOrUpdateFolderStructure(structure, trx, undefined);
+    // Path is unique even when a previously standalone folder is imported with its parent.
+    // A second root entry must not undo the more specific parent assignment.
+    if (current && parentId === null && current.parentId !== null) return;
+    const [saved] = current
+      ? await trx
+          .update(musicFolders)
+          .set(values)
+          .where(eq(musicFolders.id, current.id))
+          .returning()
+      : await trx.insert(musicFolders).values(values).returning();
+    byPath.set(saved.path, saved);
+    if (current) updatedFolders.push(saved);
+    else addedFolders.push(saved);
 
-    addedFolders.push(...result.addedFolders);
-    updatedFolders.push(...result.updatedFolders);
-  }
-
-  return { addedFolders, updatedFolders };
-};
-
-const createOrUpdateFolderStructure = async (
-  structure: FolderStructure,
-  trx: DBTransaction,
-  parentId?: number
-) => {
-  const addedFolders: (typeof musicFolders.$inferSelect)[] = [];
-  const updatedFolders: (typeof musicFolders.$inferSelect)[] = [];
-
-  const currentFolderData = {
-    name: basename(structure.path),
-    path: structure.path,
-    lastModifiedAt: structure.stats.lastModifiedDate,
-    lastChangedAt: structure.stats.lastChangedDate,
-    folderCreatedAt: structure.stats.fileCreatedDate,
-    lastParsedAt: structure.stats.lastParsedDate,
-    parentId
+    for (const child of structure.subFolders) await save(child, saved.id);
   };
-
-  const folder = await trx
-    .select()
-    .from(musicFolders)
-    .where(
-      and(
-        eq(musicFolders.path, structure.path),
-        parentId === null
-          ? isNull(musicFolders.parentId)
-          : eq(musicFolders.parentId, parentId as number)
-      )
-    )
-    .limit(1);
-  const selectedFolder = folder.at(0);
-
-  if (selectedFolder) {
-    const data = await trx
-      .update(musicFolders)
-      .set(currentFolderData)
-      .where(eq(musicFolders.id, selectedFolder.id))
-      .returning();
-
-    updatedFolders.push(data[0]);
-  } else {
-    const addedFolder = await trx.insert(musicFolders).values(currentFolderData).returning();
-
-    addedFolders.push(addedFolder[0]);
-  }
-
-  if (structure.subFolders.length > 0) {
-    for (const subFolder of structure.subFolders) {
-      const res = await createOrUpdateFolderStructure(subFolder, trx, folder[0]?.id);
-
-      addedFolders.push(...res.addedFolders);
-      updatedFolders.push(...res.updatedFolders);
-    }
-  }
-
+  for (const root of structures) await save(root, null);
   return { addedFolders, updatedFolders };
-};
-
-const getMusicFolder = async (
-  parentId: number | null = null,
-  trx: DB | DBTransaction = db
-): Promise<MusicFolder[]> => {
-  // Fetch folders with the given parentId
-  const folders = await trx.query.musicFolders.findMany({
-    where: parentId === null ? isNull(musicFolders.parentId) : eq(musicFolders.parentId, parentId),
-    with: {
-      songs: {
-        columns: { id: true }
-      }
-    }
-  });
-  // .from(musicFolders)
-  // .where(parentId === null ? isNull(musicFolders.parentId) : eq(musicFolders.parentId, parentId));
-
-  const result: MusicFolder[] = [];
-
-  for (const folder of folders) {
-    const subFolders = await getMusicFolder(folder.id);
-
-    result.push({
-      path: folder.path,
-      stats: {
-        lastModifiedDate: folder.lastModifiedAt!,
-        lastChangedDate: folder.lastChangedAt!,
-        fileCreatedDate: folder.folderCreatedAt!,
-        lastParsedDate: folder.lastParsedAt!
-      },
-      songIds: folder.songs.map((song) => song.id),
-      isBlacklisted: folder.isBlacklisted,
-      subFolders
-    });
-  }
-
-  return result;
 };
 
 export const getAllMusicFolders = async (trx: DB | DBTransaction = db): Promise<MusicFolder[]> => {
-  const rootFolders = await trx.query.musicFolders.findMany({
-    where: isNull(musicFolders.parentId),
-    with: {
-      songs: {
-        columns: { id: true }
-      }
-    }
+  const rows = await trx.query.musicFolders.findMany({
+    with: { songs: { columns: { id: true } } }
   });
-
-  const structures = await Promise.all(
-    rootFolders.map(
-      async (folder) =>
-        ({
-          path: folder.path,
-          stats: {
-            lastModifiedDate: folder.lastModifiedAt!,
-            lastChangedDate: folder.lastChangedAt!,
-            fileCreatedDate: folder.folderCreatedAt!,
-            lastParsedDate: folder.lastParsedAt!
-          },
-          songIds: folder.songs.map((song) => song.id),
-          isBlacklisted: folder.isBlacklisted,
-          subFolders: await getMusicFolder(folder.id, trx)
-        }) satisfies MusicFolder
-    )
+  return folderTree(
+    rows,
+    (row): MusicFolder => ({
+      ...toStructure(row),
+      isBlacklisted: row.isBlacklisted,
+      songIds: row.songs.map((song) => song.id),
+      subFolders: []
+    })
   );
-
-  return structures;
 };
 
 export const getFoldersByIds = async (ids: number[], trx: DB | DBTransaction = db) => {
@@ -249,7 +145,7 @@ export const isFolderBlacklisted = async (folderId: number) => {
   const data = await db.query.musicFolders.findFirst({
     where: eq(musicFolders.id, folderId)
   });
-  return !!data;
+  return data?.isBlacklisted ?? false;
 };
 
 export const addFoldersToBlacklist = async (folderIds: number[]) => {

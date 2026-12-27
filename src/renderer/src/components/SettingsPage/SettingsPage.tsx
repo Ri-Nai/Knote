@@ -193,7 +193,7 @@ const SettingsPage = () => {
                   // The hash picks the section; scrolling to it would also scroll the app shell
                   // (an `overflow: hidden` ancestor) and push the page header out of view.
                   hashScrollIntoView={false}
-                  className="settings-section-nav-item text-font-color-black/70 hover:bg-background-color-2 dark:text-font-color-white dark:hover:bg-dark-background-color-2 [&.active]:bg-background-color-3! [&.active]:text-font-color-black! dark:[&.active]:bg-dark-background-color-3! dark:[&.active]:text-font-color-black! flex h-11 w-full shrink-0 cursor-pointer items-center rounded-r-3xl pl-4 text-base font-medium outline-offset-2 transition-[background] duration-300 focus-visible:outline"
+                  className="settings-section-nav-item flex h-11 w-full shrink-0 cursor-pointer items-center rounded-xl px-3 text-base outline-offset-1"
                 >
                   <span className="material-icons-round mr-4 text-xl">{section.icon}</span>
                   <span className="truncate">{t(section.labelKey)}</span>

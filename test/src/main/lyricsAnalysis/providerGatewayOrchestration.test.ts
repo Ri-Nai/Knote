@@ -199,6 +199,21 @@ beforeEach(() => {
 });
 
 describe('analyzeLyrics orchestration', () => {
+  test('manual mode stops on a rate limit without sending more batches', async () => {
+    const { APIError } = await import('openai');
+    behaviors = [failWith(new APIError(429, {}, 'limited', new Headers()))];
+    await expect(runAnalyze(lines('a', 'b', 'c', 'd', 'e'), { manualOnly: true })).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  test('manual mode leaves incomplete lines for an explicit resume', async () => {
+    behaviors = [elements(fullDraft('line-0', 'a', 1))];
+    const { outcome, onRepairStarted } = await runAnalyze(lines('a', 'b'), { manualOnly: true });
+    expect(outcome.failedLineIds).toEqual(['line-1']);
+    expect(onRepairStarted).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+  });
+
   test('batches lines four at a time', async () => {
     const inputLines = lines('a', 'b', 'c', 'd', 'e', 'f');
     behaviors = [

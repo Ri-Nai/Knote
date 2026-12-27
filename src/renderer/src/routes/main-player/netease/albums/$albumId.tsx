@@ -1,7 +1,10 @@
+import { CollectionLoadError } from '@renderer/components/Netease/QueryStatus';
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
 import DefaultAlbumCover from '@renderer/assets/images/webp/album_cover_default.webp';
 import Img from '@renderer/components/Img';
 import MainContainer from '@renderer/components/MainContainer';
 import NeteaseSongRow from '@renderer/components/Netease/NeteaseSongRow';
+import TrackCollection from '@renderer/components/Netease/TrackCollection';
 import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { AppUpdateContext } from '@renderer/contexts/AppUpdateContext';
@@ -15,6 +18,7 @@ import { useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export const Route = createFileRoute('/main-player/netease/albums/$albumId')({
+  errorComponent: CollectionLoadError,
   validateSearch: baseInfoPageSearchParamsSchema,
   component: NeteaseAlbumInfoPage,
   loader: async ({ params }) => {
@@ -31,7 +35,8 @@ function NeteaseAlbumInfoPage() {
   const { scrollTopOffset } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
-  const { createQueue, playSong, updateQueueData, addNewNotifications } =
+  const { addToEnd } = useQueueOperations();
+  const { createQueue, playSong, addNewNotifications } =
     useContext(AppUpdateContext);
   const { t } = useTranslation();
 
@@ -56,7 +61,7 @@ function NeteaseAlbumInfoPage() {
   }, [album.albumId, createQueue, queueSongIds]);
 
   const addToQueue = useCallback(() => {
-    updateQueueData(undefined, [...queueSongIds]);
+    addToEnd(queueSongIds);
     addNewNotifications([
       {
         id: `netease-album-${album.albumId}`,
@@ -64,7 +69,7 @@ function NeteaseAlbumInfoPage() {
         content: t('notifications.addedToQueue', { count: songs.length })
       }
     ]);
-  }, [addNewNotifications, album.albumId, queueSongIds, songs.length, t, updateQueueData]);
+  }, [addNewNotifications, album.albumId, queueSongIds, songs.length, t, addToEnd]);
 
   const handleRowPlayClick = useCallback(
     (songId: number) => {
@@ -73,6 +78,37 @@ function NeteaseAlbumInfoPage() {
     },
     [album.albumId, createQueue, playSong, queueSongIds]
   );
+
+  if (window.api.properties.platform === 'darwin') {
+    return (
+      <TrackCollection
+        kind="album"
+        title={album.name}
+        cover={album.coverImgUrl || DefaultAlbumCover}
+        fallback={DefaultAlbumCover}
+        byline={
+          <button
+            type="button"
+            onClick={() =>
+              navigate({
+                to: '/main-player/netease/artists/$artistId',
+                params: { artistId: String(album.artistId) }
+              })
+            }
+          >
+            {album.artistName || t('common.unknownArtist')}
+          </button>
+        }
+        duration={albumDuration}
+        songs={songs}
+        offset={scrollTopOffset}
+        playAll={playAll}
+        shuffle={shuffleAndPlayAll}
+        enqueue={addToQueue}
+        play={handleRowPlayClick}
+      />
+    );
+  }
 
   return (
     <MainContainer className="netease-album-info-page-container appear-from-bottom h-full! px-8 pr-0! pb-0!">

@@ -6,7 +6,13 @@ const addMissingPropsToAnObject = <T>(
   const result: T = { ...(obj as T) };
 
   for (const key in template) {
-    if (!(key in obj)) {
+    const value = obj[key];
+    const expected = template[key];
+    const invalid = Array.isArray(expected)
+      ? !Array.isArray(value)
+      : expected !== null && typeof expected === 'object' &&
+        (value === null || typeof value !== 'object' || Array.isArray(value));
+    if (!Object.hasOwn(obj, key) || invalid) {
       if (onMissing) onMissing(key);
 
       if (Array.isArray(template[key])) {

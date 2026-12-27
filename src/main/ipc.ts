@@ -1,3 +1,4 @@
+import { externalWebLink } from './utils/mediaRequest';
 import getBlacklistData from '@main/core/getBlacklistData';
 import { app, BrowserWindow, ipcMain, powerMonitor, shell } from 'electron';
 
@@ -149,6 +150,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
 
     // OS-level fullscreen (the whole desktop workspace), not just a maximized window. The
     // enter/leave-full-screen events below already notify the renderer for each change.
+    ipcMain.on('app/exitFullScreen', () => {
+      if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+    });
     ipcMain.on('app/toggleFullScreen', () =>
       mainWindow.isFullScreen() ? mainWindow.setFullScreen(false) : mainWindow.setFullScreen(true)
     );
@@ -497,8 +501,9 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
     );
 
     ipcMain.handle('app/resyncSongsLibrary', async () => {
-      await checkForNewSongs();
-      sendMessageToRenderer({ messageCode: 'RESYNC_SUCCESSFUL' });
+      const success = await checkForNewSongs();
+      sendMessageToRenderer({ messageCode: success ? 'RESYNC_SUCCESSFUL' : 'RESYNC_INCOMPLETE' });
+      return success;
     });
 
     ipcMain.handle('app/getBlacklistData', getBlacklistData);
@@ -547,11 +552,14 @@ export function initializeIPC(mainWindow: BrowserWindow, abortSignal: AbortSigna
       saveArtworkToSystem(artworkPath, saveName)
     );
 
-    ipcMain.on('app/openInBrowser', (_, url: string) => shell.openExternal(url));
+    ipcMain.on('app/openInBrowser', (_, url: string) => {
+      const link = externalWebLink(url);
+      if (link) void shell.openExternal(link).catch(() => logger.warn('Unable to open browser link.'));
+    });
 
     ipcMain.on('app/loginToLastFmInBrowser', () =>
       shell.openExternal(
-        `http://www.last.fm/api/auth/?api_key=${import.meta.env.MAIN_VITE_LAST_FM_API_KEY}&cb=knote://auth?service=lastfm`
+        `https://www.last.fm/api/auth/?api_key=${import.meta.env.MAIN_VITE_LAST_FM_API_KEY}&cb=knote://auth?service=lastfm`
       )
     );
 

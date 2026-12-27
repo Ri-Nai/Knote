@@ -38,6 +38,7 @@ import NavLink from '../NavLink';
 import SongArtist from './SongArtist';
 
 interface SongProp {
+  queueCurrent?: boolean;
   songId: number;
   artworkPaths: ArtworkPaths;
   title: string;
@@ -62,7 +63,6 @@ interface SongProp {
 
 const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => {
   const currentSongData = useStore(store, (state) => state.currentSongData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
   const isCurrentSongPlaying = useStore(store, (state) => state.player.isCurrentSongPlaying);
   const localStorageData = useStore(store, (state) => state.localStorage);
   const bodyBackgroundImage = useStore(store, (state) => state.bodyBackgroundImage);
@@ -74,8 +74,8 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
 
   const {
     playSong,
+    toggleSongPlayback,
     updateContextMenuData,
-    updateQueueData,
     changePromptMenuData,
     addNewNotifications,
     toggleIsFavorite,
@@ -111,13 +111,9 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
   } = props;
 
   const [isAFavorite, setIsAFavorite] = useState(props.isAFavorite);
-  const [isSongPlaying, setIsSongPlaying] = useState(false);
+  const current = currentSongData.songId === songId && (props.queueCurrent ?? true);
+  const isSongPlaying = current && isCurrentSongPlaying;
   const clickTimeoutRef = useRef<NodeJS.Timeout>(undefined);
-
-  useEffect(() => {
-    setIsSongPlaying(() => currentSongData?.songId === songId && isCurrentSongPlaying);
-  }, [currentSongData?.songId, isCurrentSongPlaying, songId]);
-
   useEffect(() => {
     setIsAFavorite(() => {
       if (currentSongData?.songId === songId) return currentSongData.isAFavorite;
@@ -126,21 +122,17 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
   }, [currentSongData?.songId, currentSongData?.isAFavorite, songId, props.isAFavorite]);
 
   const handlePlayBtnClick = useCallback(() => {
+    if (current) return toggleSongPlayback();
     if (onPlayClick) return onPlayClick(songId);
     return playSong(songId);
-  }, [onPlayClick, playSong, songId]);
+  }, [current, toggleSongPlayback, onPlayClick, playSong, songId]);
 
   const handleLikeButtonClick = useCallback(() => {
     window.api.playerControls
       .toggleLikeSongs([songId], !isAFavorite)
-      .then((res) => {
-        if (res && res.likes.length + res.dislikes.length > 0) {
-          if (currentSongData.songId === songId)
-            toggleIsFavorite(!currentSongData.isAFavorite, true);
-          return setIsAFavorite((prevData) => !prevData);
-        }
-        setIsAFavorite((prevData) => !prevData);
-        return undefined;
+      .then(() => {
+        if (store.state.currentSongData.songId === songId) toggleIsFavorite(!isAFavorite, true);
+        return setIsAFavorite(!isAFavorite);
       })
       .catch((err) => {
         console.error(err);
@@ -153,15 +145,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
           }
         ]);
       });
-  }, [
-    addNewNotifications,
-    currentSongData.isAFavorite,
-    currentSongData.songId,
-    isAFavorite,
-    songId,
-    t,
-    toggleIsFavorite
-  ]);
+  }, [addNewNotifications, isAFavorite, songId, t, toggleIsFavorite]);
 
   const { minutes, seconds } = useDurationParts(duration);
 
@@ -188,10 +172,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
               key={artist.artistId}
               artistId={artist.artistId}
               name={artist.name}
-              className={`${
-                (currentSongData.songId === songId || isAMultipleSelection) &&
-                'dark:text-font-color-black!'
-              }`}
+              className={`${(current || isAMultipleSelection) && 'dark:text-font-color-black!'}`}
             />
           ];
 
@@ -203,7 +184,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     }
     return <span className="text-xs font-normal">{t('common.unknownArtist')}</span>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [artists, currentSongData.songId, isAMultipleSelection, songId]);
+  }, [artists, current, isAMultipleSelection]);
 
   const goToSongInfoPage = useCallback(
     () => navigate({ to: '/main-player/songs/$songId', params: { songId: String(songId) } }),
@@ -325,11 +306,12 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
           window.api.playerControls
             .toggleLikeSongs(isMultipleSelectionsEnabled ? [...songIds] : [songId])
             .then((res) => {
-              if (res && res.likes.length + res.dislikes.length > 0) {
-                if (currentSongData.songId === songId)
-                  toggleIsFavorite(!currentSongData.isAFavorite);
-                return setIsAFavorite((prevData) => !prevData);
-              }
+              if (!res) return undefined;
+              const current = store.state.currentSongData.songId;
+              if (res.likes.includes(current)) toggleIsFavorite(true, true);
+              if (res.dislikes.includes(current)) toggleIsFavorite(false, true);
+              if (res.likes.includes(songId)) setIsAFavorite(true);
+              if (res.dislikes.includes(songId)) setIsAFavorite(false);
               return undefined;
             })
             .catch((err) => console.error(err));
@@ -484,16 +466,12 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     handlePlayBtnClick,
     toggleMultipleSelections,
     createQueue,
-    queue.position,
-    queue.songIds,
-    currentSongData.songId,
-    currentSongData.isAFavorite,
-    updateQueueData,
+    addToNext,
+    addToEnd,
     addNewNotifications,
     title,
     songId,
     artworkPaths?.optimizedArtworkPath,
-    artworkPaths.artworkPath,
     toggleIsFavorite,
     changePromptMenuData,
     isMultipleSelectionEnabled,
@@ -523,10 +501,13 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
     <div
       style={style}
       data-index={index}
+      data-current={current}
+      data-selected={isAMultipleSelection}
+      data-liked={isAFavorite}
       {...provided?.draggableProps}
       {...provided?.dragHandleProps}
-      className={`${songId} group relative mr-4 mb-2 flex h-13 w-[98%] overflow-hidden rounded-lg p-[0.2rem] px-2 -outline-offset-2 transition-[background,color,opacity] ease-in-out focus-visible:outline! ${
-        currentSongData.songId === songId || isAMultipleSelection
+      className={`${songId} local-track group relative mr-4 mb-2 flex h-13 w-[98%] overflow-hidden rounded-lg p-[0.2rem] px-2 -outline-offset-2 transition-[background,color,opacity] ease-in-out focus-visible:outline! ${
+        current || isAMultipleSelection
           ? bodyBackgroundImage
             ? `bg-background-color-3/70 text-font-color-black dark:bg-dark-background-color-3/70 shadow-lg backdrop-blur-md`
             : 'bg-background-color-3 text-font-color-black dark:bg-dark-background-color-3 shadow-lg'
@@ -546,12 +527,14 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
       onClick={(e) => {
         e.preventDefault();
         if (e.getModifierState('Shift') === true && selectAllHandler) selectAllHandler(songId);
-        else if (e.getModifierState('Control') === true && !isMultipleSelectionEnabled)
+        else if ((e.ctrlKey || e.metaKey) && !isMultipleSelectionEnabled)
           toggleMultipleSelections(!isAMultipleSelection, 'songs', [songId]);
         else if (isMultipleSelectionEnabled && multipleSelectionsData.selectionType === 'songs')
           updateMultipleSelections(songId, 'songs', isAMultipleSelection ? 'remove' : 'add');
       }}
-      onDoubleClick={() => {
+      onDoubleClick={(event) => {
+        if ((event.target as Element).closest('button, a, input') || isMultipleSelectionEnabled)
+          return;
         if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
         handlePlayBtnClick();
       }}
@@ -581,7 +564,7 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
           >
             <span
               className={`material-icons-round text-font-color-black dark:text-font-color-white mx-2 text-2xl ${
-                currentSongData.songId === songId && 'dark:text-font-color-black!'
+                current && 'dark:text-font-color-black!'
               } `}
             >
               block
@@ -616,11 +599,15 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
             <Button
               className="m-0! rounded-none! border-0! bg-transparent p-0! outline-offset-1 transition-colors! hover:bg-transparent focus-visible:outline! dark:bg-transparent dark:hover:bg-transparent"
               iconClassName={`text-3xl! text-font-color-white/0 leading-none! ${
-                currentSongData.songId === songId && 'text-font-color-white/100'
+                current && 'text-font-color-white/100'
               } group-focus-within:text-font-color-white/100 group-hover:text-font-color-white/100 ${
                 isSongPlaying && 'text-font-color-white/75!'
               }`}
-              clickHandler={handlePlayBtnClick}
+              clickHandler={(event) => {
+                event.stopPropagation();
+                if (event.detail < 2) handlePlayBtnClick();
+              }}
+              tooltipLabel={t('player.playPause')}
               iconName={isSongPlaying ? 'pause_circle' : 'play_circle'}
             />
           </div>
@@ -637,19 +624,22 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
       </div>
       <div
         className={`song-info-container text-font-color-black dark:text-font-color-white grid grow grid-cols-[35%_2fr_1fr_minmax(4rem,5rem)_minmax(4.5rem,6.5rem)] items-center gap-3 sm:grid-cols-[45%_1fr_minmax(4.5rem,6rem)] sm:gap-2 lg:grid-cols-[40%_1fr_minmax(4rem,5rem)_minmax(4.5rem,6.5rem)] lg:gap-0! ${
-          (currentSongData.songId === songId || isAMultipleSelection) &&
-          'dark:text-font-color-black!'
+          (current || isAMultipleSelection) && 'dark:text-font-color-black!'
         }`}
       >
-        <NavLink
-          to="/main-player/songs/$songId"
-          params={{ songId: String(songId) }}
+        <button
+          type="button"
           title={title}
-          className="song-title truncate text-base font-normal outline-offset-1 transition-none focus-visible:outline!"
+          className="song-title cursor-pointer truncate text-left text-base font-normal outline-offset-1 hover:underline focus-visible:outline!"
           disabled={isMultipleSelectionEnabled}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (event.detail < 2) handlePlayBtnClick();
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
         >
           {window.api.properties.isInDevelopment && `(${songId})`} {title}
-        </NavLink>
+        </button>
         <div className="song-artists w-full truncate text-xs font-normal transition-none">
           {songArtists}
         </div>
@@ -677,18 +667,16 @@ const Song = forwardRef((props: SongProp, ref: ForwardedRef<HTMLDivElement>) => 
           <Button
             className="mt-1 mr-0! rounded-none! border-0! bg-transparent p-0! text-inherit! outline-offset-1 focus-visible:outline! dark:bg-transparent"
             iconName="favorite"
-            iconClassName={`${
-              isAFavorite ? 'material-icons-round' : 'material-icons-round-outlined'
-            } leading-none! text-xl! font-light! md:hidden ${
-              isAFavorite
-                ? currentSongData.songId === songId || isAMultipleSelection
-                  ? 'text-font-color-black! dark:text-font-color-black!'
-                  : 'text-font-color-highlight! dark:text-dark-background-color-3!'
-                : currentSongData.songId === songId || isAMultipleSelection
-                  ? 'text-font-color-black! dark:text-font-color-black!'
-                  : 'text-font-color-highlight! dark:text-dark-background-color-3!'
-            }`}
-            tooltipLabel={t(`song.${isAFavorite ? 'likedThisSong' : 'dislikedThisSong'}`)}
+            pressed={isAFavorite}
+            iconClassName={`${isAFavorite ? 'material-icons-round' : 'material-icons-round-outlined'}
+              leading-none! text-xl font-light! md:hidden ${
+                window.api.properties.platform === 'darwin'
+                  ? ''
+                  : current || isAMultipleSelection
+                    ? 'text-font-color-black! dark:text-font-color-black!'
+                    : 'text-font-color-highlight! dark:text-dark-background-color-3!'
+              }`}
+            tooltipLabel={t(`song.${isAFavorite ? 'unlikeSong' : 'likeSong'}`)}
             clickHandler={(e) => {
               e.stopPropagation();
               handleLikeButtonClick();

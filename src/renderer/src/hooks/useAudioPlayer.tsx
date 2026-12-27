@@ -25,30 +25,41 @@ export function useAudioPlayer() {
     playerInstance = new AudioPlayer(queue);
   }
 
-  useEffect(() => {
-    // Store the non-null playerInstance in a local variable for readability
-    const player = playerInstance!;
-
-    const dispatchCurrentSongTime = () => {
-      const playerPositionChange = new CustomEvent('player/positionChange', {
-        detail: roundTo(player.currentTime || 0, 2)
-      });
-      document.dispatchEvent(playerPositionChange);
-    };
-
-    const lowResponseIntervalId = setInterval(() => {
-      if (!player.paused) dispatchCurrentSongTime();
-    }, LOW_RESPONSE_DURATION);
-
-    const pausedResponseIntervalId = setInterval(() => {
-      if (player.paused) dispatchCurrentSongTime();
-    }, DURATION);
-
-    return () => {
-      clearInterval(lowResponseIntervalId);
-      clearInterval(pausedResponseIntervalId);
-    };
-  }, []);
+  useEffect(() => subscribeToPositionClock(playerInstance!), []);
 
   return playerInstance;
+}
+
+// App and the keyboard shortcuts hook share the singleton. A second clock
+// would fan out identical position events to every mounted lyric and seek bar.
+let readers = 0;
+let stopClock: (() => void) | undefined;
+export function subscribeToPositionClock(player: Pick<AudioPlayer, 'paused' | 'currentTime'>) {
+  readers += 1;
+  if (!stopClock) {
+    const tick = () => {
+      document.dispatchEvent(
+        new CustomEvent('player/positionChange', {
+          detail: roundTo(player.currentTime || 0, 2)
+        })
+      );
+    };
+    const playing = setInterval(() => {
+      if (!player.paused) tick();
+    }, LOW_RESPONSE_DURATION);
+    const paused = setInterval(() => {
+      if (player.paused) tick();
+    }, DURATION);
+    stopClock = () => {
+      clearInterval(playing);
+      clearInterval(paused);
+    };
+  }
+  return () => {
+    readers -= 1;
+    if (readers === 0) {
+      stopClock?.();
+      stopClock = undefined;
+    }
+  };
 }

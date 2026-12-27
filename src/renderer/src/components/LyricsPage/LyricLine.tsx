@@ -122,9 +122,8 @@ const LyricLine = (props: LyricProp) => {
     analysis && onTokenClick && typeof lyric !== 'string'
       ? getSpacedLyricLineText(lyric)
       : undefined;
-  const lyricStringLineTertiary = isTokenizedLine || tokenizedEnhancedText !== undefined
-    ? undefined
-    : convertedLyricString;
+  const lyricStringLineTertiary =
+    isTokenizedLine || tokenizedEnhancedText !== undefined ? undefined : convertedLyricString;
 
   return (
     <div
@@ -139,6 +138,8 @@ const LyricLine = (props: LyricProp) => {
             })
           : undefined
       }
+      data-playing={isInRange}
+      data-synced={Boolean(syncedLyrics)}
       className={`highlight text-font-color-black/20 dark:text-font-color-white/20 z-0 mb-5 flex w-fit flex-col items-center justify-center text-center text-5xl font-medium text-balance transition-[transform,translate,scale,color,filter] duration-250 select-none first:mt-8 last:mb-4 empty:mb-16 ${
         syncedLyrics
           ? `cursor-pointer blur-[1px] ${

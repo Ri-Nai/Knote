@@ -1,13 +1,15 @@
 import MainContainer from '@renderer/components/MainContainer';
 import NeteaseSongRow from '@renderer/components/Netease/NeteaseSongRow';
+import QueryStatus from '@renderer/components/Netease/QueryStatus';
+import SongColumns from '@renderer/components/Netease/SongColumns';
 import TitleContainer from '@renderer/components/TitleContainer';
 import VirtualizedList from '@renderer/components/VirtualizedList';
 import { neteaseQuery } from '@renderer/queries/netease';
 import { baseInfoPageSearchParamsSchema } from '@renderer/utils/zod/baseInfoPageSearchParamsSchema';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 
 export const Route = createFileRoute('/main-player/netease/toplists/')({
   validateSearch: baseInfoPageSearchParamsSchema.extend({
@@ -23,37 +25,69 @@ function NeteaseToplistsPage() {
 
   const { t } = useTranslation();
 
-  const { data: toplists = [] } = useSuspenseQuery(neteaseQuery.toplists);
+  const charts = useQuery(neteaseQuery.toplists);
+  const toplists = charts.data ?? [];
+  const mac = window.api.properties.platform === 'darwin';
 
-  const selectedToplist = toplistId ?? toplists[0]?.playlistId;
+  const selectedToplist =
+    toplists.find((item) => item.playlistId === toplistId)?.playlistId ?? toplists[0]?.playlistId;
 
-  const { data: selected, isFetching } = useQuery({
+  const {
+    data: selected,
+    isFetching,
+    isError,
+    refetch
+  } = useQuery({
     ...neteaseQuery.playlistDetail(selectedToplist ?? '0'),
     enabled: !!selectedToplist,
     staleTime: 5 * 60_000
   });
 
+  const featured = mac ? toplists.slice(0, 4) : toplists;
+  const others = toplists.slice(featured.length);
+  const chooseChart = (id: string) => navigate({ search: (prev) => ({ ...prev, toplistId: id }) });
   return (
     <MainContainer className="netease-toplists-container appear-from-bottom h-full! pl-8!">
       <TitleContainer title={t('netease.toplists')} className="pr-4" />
 
       <div className="toplists-container mb-8 flex flex-wrap gap-2 pr-8">
-        {toplists.map((toplist) => (
-          <button
-            type="button"
-            key={toplist.playlistId}
-            className={`toplist-chip flex cursor-pointer items-center rounded-3xl px-4 py-2 text-sm transition-[background] ${
-              toplist.playlistId === selectedToplist
-                ? 'bg-background-color-3 text-font-color-black dark:bg-dark-background-color-3 dark:text-font-color-black!'
-                : 'bg-background-color-2 text-font-color-black hover:bg-background-color-3 dark:bg-dark-background-color-2 dark:text-font-color-white dark:hover:bg-dark-background-color-3'
-            }`}
-            onClick={() => {
-              navigate({ search: (prev) => ({ ...prev, toplistId: toplist.playlistId }) });
-            }}
+        <div className={mac ? 'chart-segments' : 'contents'}>
+          {featured.map((toplist) => (
+            <button
+              type="button"
+              key={toplist.playlistId}
+              className={`toplist-chip flex cursor-pointer items-center rounded-3xl px-4 py-2 text-sm transition-[background] ${
+                mac
+                  ? ''
+                  : toplist.playlistId === selectedToplist
+                    ? 'bg-background-color-3 text-font-color-black dark:bg-dark-background-color-3 dark:text-font-color-black!'
+                    : 'bg-background-color-2 text-font-color-black hover:bg-background-color-3 dark:bg-dark-background-color-2 dark:text-font-color-white dark:hover:bg-dark-background-color-3'
+              }`}
+              aria-pressed={toplist.playlistId === selectedToplist}
+              onClick={() => chooseChart(toplist.playlistId)}
+            >
+              {toplist.name}
+            </button>
+          ))}
+        </div>
+        {others.length > 0 && (
+          <select
+            aria-label={t('common.chartPicker')}
+            value={
+              others.some((chart) => chart.playlistId === selectedToplist) ? selectedToplist : ''
+            }
+            onChange={(e) => chooseChart(e.target.value)}
           >
-            {toplist.name}
-          </button>
-        ))}
+            <option value="" disabled>
+              {t('common.moreCharts')}
+            </option>
+            {others.map((chart) => (
+              <option key={chart.playlistId} value={chart.playlistId}>
+                {chart.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {selected && (
@@ -72,22 +106,30 @@ function NeteaseToplistsPage() {
               </div>
             </div>
           </div>
+          <SongColumns />
           <VirtualizedList
+            key={selectedToplist}
             data={selected.songs}
             fixedItemHeight={60}
             itemContent={(index, song) => (
-              <NeteaseSongRow key={song.songId} index={index} summary={song} />
+              <NeteaseSongRow
+                className="chart-track"
+                key={song.songId}
+                index={index}
+                summary={song}
+              />
             )}
           />
         </>
       )}
 
-      {isFetching && (
-        <div className="loading-container flex h-24 items-center justify-center">
-          <span className="material-icons-round-outlined animate-spin text-4xl opacity-60">
-            progress_activity
-          </span>
-        </div>
+      {!selected && (
+        <QueryStatus
+          failed={
+            !(isFetching || charts.isFetching) && (charts.isError || isError || !toplists.length)
+          }
+          retry={() => void (toplists.length ? refetch() : charts.refetch())}
+        />
       )}
     </MainContainer>
   );

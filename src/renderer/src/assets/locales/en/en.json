@@ -1,5 +1,20 @@
 {
   "common": {
+    "findInList": "Search this list",
+    "showFewer": "Show less",
+    "trackActions": "More options",
+    "libraryEmpty": "No {{title}} yet",
+    "libraryHint": "Add a music folder to organize your local collection here.",
+    "queueHint": "Play a song from Home or your library to start a queue.",
+    "browseMusic": "Browse music",
+    "noFilterMatches": "No matches",
+    "filterHint": "Clear the current filter to view everything.",
+    "resetFilter": "Clear filter",
+    "moreCharts": "More charts",
+    "loadFailed": "Couldn’t load data. Check your connection.",
+    "tryAgain": "Retry",
+    "loadingData": "Loading…",
+    "chartPicker": "Chart",
     "song_one": "song",
     "song_other": "Songs",
     "playlist_one": "playlist",
@@ -104,7 +119,7 @@
   },
   "agreementPrompt": {
     "title": "User Agreement & Disclaimer",
-    "intro": "Please read and agree to the following agreement before using Melodict. You must accept it to continue; declining quits the app.",
+    "intro": "Please read and agree to the following agreement before using Knote. You must accept it to continue; declining quits the app.",
     "hasReadCheckbox": "I have read and agree to the User Agreement & Disclaimer",
     "accept": "Agree",
     "decline": "Decline & Quit"
@@ -326,6 +341,10 @@
     "empty": "No folders added to your library."
   },
   "playlistsPage": {
+    "starredEmpty": "No favorites yet",
+    "starredHint": "Mark a local song as a favorite or import a playlist.",
+    "recentEmpty": "No recent plays",
+    "recentHint": "Local songs you play will appear here.",
     "createNewPlaylist": "Create new playlist",
     "importPlaylist": "Import a playlist",
     "addPlaylist": "Add a playlist",
@@ -543,6 +562,10 @@
     "folderWithName": "{{name}} Folder",
     "enableAutoScrolling": "Enable Auto Scrolling",
     "disableAutoScrolling": "Disable Auto Scrolling",
+    "missing": "Track details unavailable",
+    "follow": "Follow playback",
+    "jump": "Show current song",
+    "missingDuration": "Some durations unavailable",
     "scrollToCurrentPlayingSong": "Scroll to currently playing song",
     "shuffleQueue": "Shuffle Queue",
     "queueShuffleSuccess": "Queue shuffled successfully.",
@@ -714,6 +737,12 @@
     "byteWithCount_other": "{{count}} bytes"
   },
   "sideBar": {
+    "library": "Library",
+    "toggle": "Toggle Sidebar",
+    "idle": "Not Playing",
+    "local": "Local Music",
+    "recent": "Recently Played",
+    "starred": "Favorites",
     "home": "Home",
     "search": "Search",
     "neteaseMyPlaylists": "My Playlists",
@@ -743,6 +772,7 @@
     "systemPlaylistsRemovalProhibited": "You cannot remove playlists like History or Favorites."
   },
   "addSongsToPlaylistsPrompt": {
+    "saveFailed": "Could not update {{count}} playlists. Retry the remaining selection.",
     "songsAddedToPlaylists": "Added $t(common.songWithCount, {\"count\":{{count}}}) to $t(common.playlistWithCount, {\"count\":{{playlistCount}}})",
     "selectPlaylistsToAdd": "Select playlists to add $t(common.songWithCount, {\"count\":{{count}}})",
     "duplicationNotice": "When adding multiple songs to playlists, songs that are already in selected playlists will be ignored."
@@ -997,6 +1027,7 @@
     "languageChanged": "Changed app language successfully."
   },
   "backend": {
+    "RESYNC_INCOMPLETE": "Some music folders could not be read. Check the drive and folder permissions, then sync again.",
     "RESYNC_SUCCESSFUL": "Library resync successfull.",
     "RESET_SUCCESSFUL": "App reset successfully, now restarting.",
     "RESET_FAILED": "Resetting the app failed. Reloading the app now.",
@@ -1071,6 +1102,24 @@
     "playingASong": "Playing a song"
   },
   "lyricsAnalysis": {
+    "manual": {
+      "original": "Original",
+      "ai": "AI analysis",
+      "explain": "Selecting AI analysis sends this song’s lyrics to your provider and may incur charges. Results stay on this device. Playback never starts analysis.",
+      "unsynced": "Only available for timed lyrics",
+      "manage": "Manage lyrics",
+      "close": "Close word details",
+      "configure": "Set up provider",
+      "resume": "Continue",
+      "queued": "Queued",
+      "running": "Analyzing {{done}} / {{total}}",
+      "ready": "Select a word for details",
+      "partial": "Saved {{done}} / {{total}}",
+      "setup": "No provider",
+      "limited": "Rate limited · Saved {{done}} / {{total}}",
+      "auth": "Check your API key",
+      "error": "Analysis interrupted"
+    },
     "onboarding": {
       "title": "Set up lyrics analysis",
       "description": "Connect an AI provider to break lyric lines into clickable learning tokens.",
@@ -1119,9 +1168,14 @@
       "autoAnalyze": "Analyze lyrics automatically while a song is playing",
       "description": "An OpenAI-compatible endpoint used to split lyric lines into clickable learning tokens. Works with OpenAI and most third-party gateways.",
       "baseURL": "Base URL",
-      "baseURLHint": "Include the version prefix, e.g. https://api.openai.com/v1.",
+      "customProvider": "Custom",
+      "baseURLHint": "Use the provider’s base URL. Knote appends /chat/completions.",
+      "deepSeekHint": "Use deepseek-flash or deepseek-v4-pro for the official API.",
+      "changedEndpoint": "The URL changed. Enter a key for the new endpoint.",
       "apiKey": "API key",
-      "apiKeyHint": "Stored encrypted on this computer when the OS keychain is available.",
+      "badEndpoint": "Enter an HTTPS URL without credentials or query parameters. HTTP works on localhost.",
+      "secureStorageUnavailable": "Unlock or set up your system keychain to save this key securely.",
+      "apiKeyHint": "New keys are encrypted locally using system secure storage.",
       "apiKeyStoredPlaceholder": "Leave empty to keep the saved key",
       "apiKeyStoredHint": "A key is already saved. Type a new one only to replace it.",
       "modelId": "Model ID",
@@ -1129,6 +1183,12 @@
       "save": "Save",
       "testConnection": "Test connection",
       "saveFailed": "Could not save the lyrics analysis settings.",
+      "testing": "Testing…",
+      "limitTitle": "Request limited by provider",
+      "limitHint": "Pause automatic analysis and try again later. If this persists, check your quota and concurrency limits.",
+      "quotaHint": "Insufficient quota. Check your usage and when your quota resets.",
+      "rateHint": "Too many requests. Pause automatic analysis and wait for current requests to finish.",
+      "retryAfter": "The provider suggests waiting {{seconds}} seconds before retrying.",
       "testSucceeded": "Connection works",
       "testFailed": "Connection failed",
       "latency": "Round trip: {{ms}} ms",

@@ -1,5 +1,4 @@
 import fsSync, { type WatchEventType } from 'fs';
-import fs from 'fs/promises';
 import path from 'path';
 
 import { getAllFolderStructures } from '@main/db/queries/folders';
@@ -8,49 +7,18 @@ import { supportedMusicExtensions } from '../filesystem';
 import logger from '../logger';
 import { dirExistsSync } from '../utils/dirExists';
 import checkFolderForContentModifications from './checkFolderForContentModifications';
-import checkFolderForUnknownModifications from './checkFolderForUnknownContentModifications';
-import checkForFolderModifications from './checkForFolderModifications';
 import { saveAbortController } from './controlAbortControllers';
-import { saveFolderStructures } from './parseFolderStructuresForSongPaths';
-
-const checkForFolderUpdates = async (folder: FolderStructure) => {
-  try {
-    const folderStats = await fs.stat(folder.path);
-    const hasFolderModifications =
-      folderStats.mtime.toUTCString() !== new Date(folder.stats.lastModifiedDate).toUTCString();
-
-    if (hasFolderModifications) {
-      logger.debug(`'${path.basename(folder.path)}' folder has unknown modifications.`, {
-        path: folder.path
-      });
-
-      folder.stats.lastModifiedDate = folderStats.mtime;
-
-      saveFolderStructures([folder]);
-      checkFolderForUnknownModifications(folder.path);
-    } else
-      logger.debug(`'${path.basename(folder.path)}' folder has no modifications.`, {
-        path: folder.path
-      });
-  } catch (error) {
-    logger.error(`Failed to fetch folder stats to check for folder modifications.`, {
-      error,
-      path: folder.path
-    });
-  }
-};
 
 const folderWatcherFunction = async (
   eventType: WatchEventType,
   filename: string | null | undefined,
-  folder: MusicFolderData,
+  folder: Pick<MusicFolderData, 'path'>,
   abortSignal: AbortSignal
 ) => {
-  // consolelogger.debug(`folder event - '${eventType}' - ${filename}`);
   if (filename) {
     if (eventType === 'rename') {
       const doesFilenameHasSongExtension = supportedMusicExtensions.includes(
-        path.extname(filename)
+        path.extname(filename).toLowerCase()
       );
 
       if (doesFilenameHasSongExtension) {
@@ -66,7 +34,7 @@ const folderWatcherFunction = async (
   }
 };
 
-export const addWatcherToFolder = async (folder: MusicFolderData) => {
+export const addWatcherToFolder = async (folder: Pick<MusicFolderData, 'path'>) => {
   try {
     const abortController = new AbortController();
     const watcher = fsSync.watch(
@@ -75,7 +43,9 @@ export const addWatcherToFolder = async (folder: MusicFolderData) => {
         signal: abortController.signal
       },
       (eventType, filename) =>
-        folderWatcherFunction(eventType, filename, folder, abortController.signal)
+        folderWatcherFunction(eventType, filename, folder, abortController.signal).catch((error) =>
+          logger.error('Failed to process music folder event.', { error, folderPath: folder.path })
+        )
     );
 
     logger.debug('Added watcher to a folder successfully.', { folderPath: folder.path });
@@ -102,12 +72,10 @@ const addWatchersToFolders = async (folders?: FolderStructure[]) => {
     try {
       const doesFolderExist = dirExistsSync(musicFolder.path);
 
-      if (doesFolderExist) {
-        await checkForFolderUpdates(musicFolder);
-        await addWatcherToFolder(musicFolder);
-      } else checkForFolderModifications(path.basename(musicFolder.path));
+      // Offline volumes remain registered. Startup reconciliation runs in checkForNewSongs.
+      if (doesFolderExist) await addWatcherToFolder(musicFolder);
 
-      if (musicFolder.subFolders.length > 0) addWatchersToFolders(musicFolder.subFolders);
+      if (musicFolder.subFolders.length > 0) await addWatchersToFolders(musicFolder.subFolders);
     } catch (error) {
       logger.error(`Failed to add a watcher to a folder.`, {
         error,

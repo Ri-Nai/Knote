@@ -135,7 +135,7 @@ const fetchSongMetadataFromItunes = (sourceId: string) => {
   return undefined;
 };
 
-const LAST_FM_API_URL = 'http://ws.audioscrobbler.com/2.0/';
+const LAST_FM_API_URL = 'https://ws.audioscrobbler.com/2.0/';
 const lastFMHitCache = { id: '' } as LastFMHitCache;
 
 async function fetchSongMetadataResultsFromLastFM(

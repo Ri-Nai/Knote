@@ -1,3 +1,4 @@
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
@@ -24,12 +25,11 @@ export const Album = (props: AlbumProp) => {
     (state) => state.multipleSelectionsData.isEnabled
   );
   const multipleSelectionsData = useStore(store, (state) => state.multipleSelectionsData);
-  const queue = useStore(store, (state) => state.localStorage.queue);
+  const { addToEnd } = useQueueOperations();
 
   const {
     createQueue,
     updateContextMenuData,
-    updateQueueData,
     addNewNotifications,
     updateMultipleSelections,
     toggleMultipleSelections
@@ -68,7 +68,7 @@ export const Album = (props: AlbumProp) => {
 
       window.api.albumsData
         .getAlbumData(albumIds)
-        .then((albums) => {
+        .then(({ data: albums }) => {
           if (Array.isArray(albums) && albums.length > 0) {
             const albumSongIds = albums
               .map((album) => album.songs.map((song) => song.songId))
@@ -102,9 +102,9 @@ export const Album = (props: AlbumProp) => {
 
   const addToQueueForMultipleSelections = useCallback(() => {
     const { multipleSelections: albumIds } = multipleSelectionsData;
-    window.api.genresData
-      .getGenresData(albumIds)
-      .then((albums) => {
+    window.api.albumsData
+      .getAlbumData(albumIds)
+      .then(({ data: albums }) => {
         if (Array.isArray(albums) && albums.length > 0) {
           const albumSongIds = albums.map((album) => album.songs.map((song) => song.songId)).flat();
 
@@ -120,10 +120,7 @@ export const Album = (props: AlbumProp) => {
       })
       .then((songs) => {
         if (Array.isArray(songs)) {
-          queue.songIds.push(
-            ...songs.filter((song) => !song.isBlacklisted).map((song) => song.songId)
-          );
-          updateQueueData(undefined, queue.songIds);
+          addToEnd(songs.filter((song) => !song.isBlacklisted).map((song) => song.songId));
           addNewNotifications([
             {
               id: 'newSongsToQueue',
@@ -135,7 +132,7 @@ export const Album = (props: AlbumProp) => {
         return undefined;
       })
       .catch((err) => console.error(err));
-  }, [addNewNotifications, multipleSelectionsData, queue.songIds, t, updateQueueData]);
+  }, [addNewNotifications, multipleSelectionsData, t, addToEnd]);
 
   const showAlbumInfoPage = useCallback(
     () =>
@@ -219,8 +216,7 @@ export const Album = (props: AlbumProp) => {
         handlerFunction: () => {
           if (isMultipleSelectionsEnabled) addToQueueForMultipleSelections();
           else {
-            queue.songIds.push(...props.songs.map((song) => song.songId));
-            updateQueueData(undefined, queue.songIds);
+            addToEnd(props.songs.map((song) => song.songId));
             addNewNotifications([
               {
                 id: 'newSongsToQueue',
@@ -277,12 +273,11 @@ export const Album = (props: AlbumProp) => {
     playAlbumSongsForMultipleSelections,
     props.albumId,
     props.songs,
-    queue.songIds,
     showAlbumInfoPage,
     t,
     toggleMultipleSelections,
     updateMultipleSelections,
-    updateQueueData
+    addToEnd
   ]);
 
   const contextMenuItemData = useMemo(

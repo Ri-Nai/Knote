@@ -63,7 +63,7 @@ const TitleBar = memo((props: Props) => {
                   } `}
                   title={`v${version}`}
                 >
-                  {appReleasePhase}
+                  {import.meta.env.MODE === 'preview' ? 'Preview' : appReleasePhase}
                 </sup>
               </span>
             </span>

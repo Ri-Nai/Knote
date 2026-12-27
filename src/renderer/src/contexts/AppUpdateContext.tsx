@@ -10,7 +10,6 @@ export interface AppUpdateContextType {
     contextMenuData?: ContextMenuAdditionalData
   ) => void;
   changePromptMenuData: (isVisible: boolean, content?: ReactNode, className?: string) => void;
-  changeUpNextSongData: (upNextSongData?: AudioPlayerData) => void;
   updatePromptMenuHistoryIndex: (
     type: 'increment' | 'decrement' | 'home',
     promptIndex?: number

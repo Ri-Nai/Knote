@@ -1,33 +1,12 @@
-import fsSync, { type WatchEventType } from 'fs';
+import fsSync from 'fs';
 import path from 'path';
 
-import { getAllFolderStructures } from '@main/db/queries/folders';
+import { getAllFolders } from '@main/db/queries/folders';
 
 import logger from '../logger';
 import checkForFolderModifications from './checkForFolderModifications';
 import { saveAbortController } from './controlAbortControllers';
 import getParentFolderPaths from './getParentFolderPaths';
-
-const fileNameRegex = /^.{1,}\.\w{1,}$/;
-
-const parentFolderWatcherFunction = async (eventType: WatchEventType, filename?: string | null) => {
-  if (filename) {
-    if (eventType === 'rename') {
-      // if not a filename, it should be a directory
-      const isADirectory = !fileNameRegex.test(filename);
-
-      if (isADirectory) {
-        // possible folder addition or deletion
-        checkForFolderModifications(filename);
-      }
-    }
-  } else {
-    logger.warn('Failed to watch parent folders because watcher sent an undefined filename', {
-      eventType,
-      filename
-    });
-  }
-};
 
 const addWatcherToParentFolder = (parentFolderPath: string) => {
   try {
@@ -35,11 +14,16 @@ const addWatcherToParentFolder = (parentFolderPath: string) => {
     const watcher = fsSync.watch(
       parentFolderPath,
       {
-        signal: abortController.signal,
-        // TODO - recursive mode won't work on linux
-        recursive: true
+        signal: abortController.signal
       },
-      (eventType, filename) => parentFolderWatcherFunction(eventType, filename)
+      (eventType, filename) => {
+        if (eventType !== 'rename' || !filename) return;
+        const folderPath = path.join(parentFolderPath, filename);
+        if (!tracked.has(folderPath)) return;
+        checkForFolderModifications(folderPath).catch((error) =>
+          logger.warn('Could not reconnect music folder.', { error, folderPath })
+        );
+      }
     );
     logger.debug('Added watcher to a parent folder successfully.', { parentFolderPath });
 
@@ -49,37 +33,20 @@ const addWatcherToParentFolder = (parentFolderPath: string) => {
     watcher.addListener('close', () =>
       logger.debug(`Successfully closed the parent folder watcher.`, { parentFolderPath })
     );
-    saveAbortController(parentFolderPath, abortController);
+    saveAbortController('parent:' + parentFolderPath, abortController);
   } catch (error) {
     logger.error(`Error occurred when watching a folder.`, { error, parentFolderPath });
   }
 };
 
-/* Parent folder watchers only watch for folder modifications (not file modifications) inside the parent folder. */
+// Watch only immediate parents so unrelated directory trees are never traversed.
+let tracked = new Set<string>();
 const addWatchersToParentFolders = async () => {
-  const musicFolders = await getAllFolderStructures();
-
-  const musicFolderPaths = musicFolders.map((folder) => folder.path);
-  const parentFolderPaths = getParentFolderPaths(musicFolderPaths);
-  logger.debug(`${parentFolderPaths.length} parent folders of music folders found.`);
-
-  if (parentFolderPaths.length > 0) {
-    for (const parentFolderPath of parentFolderPaths) {
-      try {
-        addWatcherToParentFolder(parentFolderPath);
-      } catch (error) {
-        logger.error(
-          `Failed to add watcher to '${path.basename(parentFolderPath)}' parent folder.`,
-          { error, parentFolderPath }
-        );
-      }
-    }
-    return;
+  const musicFolders = await getAllFolders();
+  tracked = new Set(musicFolders.map((folder) => folder.path));
+  for (const parentFolderPath of getParentFolderPaths([...tracked])) {
+    addWatcherToParentFolder(parentFolderPath);
   }
-  logger.warn(
-    `Failed to add watchers to parent folders of music folders. No parent folders found.`,
-    { parentFolderPaths, musicFolderPaths }
-  );
 };
 
 export default addWatchersToParentFolders;

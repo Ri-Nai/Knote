@@ -8,7 +8,7 @@ import { supportedMusicExtensions } from '../filesystem';
 import logger from '../logger';
 import { sendMessageToRenderer } from '../main';
 import addWatchersToFolders from './addWatchersToFolders';
-import { closeAbortController } from './controlAbortControllers';
+import addWatchersToParentFolders from './addWatchersToParentFolders';
 
 export const getAllFoldersFromFolderStructures = (folderStructures: FolderStructure[]) => {
   const folderData: MusicFolderData[] = [];
@@ -28,10 +28,10 @@ export const getAllFoldersFromFolderStructures = (folderStructures: FolderStruct
 
 export const getAllFilePathsFromFolder = (folderPath: string) => {
   try {
-    const baseNames = fsSync.readdirSync(folderPath);
+    const baseNames = fsSync.readdirSync(folderPath, { withFileTypes: true });
     const filePaths = baseNames
-      .filter((baseName) => path.extname(baseName))
-      .map((baseName) => path.join(folderPath, baseName));
+      .filter((entry) => !entry.isDirectory() && path.extname(entry.name))
+      .map((entry) => path.join(folderPath, entry.name));
 
     return filePaths;
   } catch (error) {
@@ -87,7 +87,7 @@ const updateStructure = (
       isFound = true;
       break;
     }
-    if (structure.path.includes(folder.path)) {
+    if (structure.path.startsWith(folder.path + path.sep)) {
       const updatedSubFolders = updateStructure(structure, folder.subFolders);
       folder.subFolders = updatedSubFolders;
       isFound = true;
@@ -97,16 +97,6 @@ const updateStructure = (
 
   if (!isFound) musicFolders.push(structure);
   return musicFolders;
-};
-
-const clearAllFolderWatches = async () => {
-  const musicFolders = await getAllFolderStructures();
-  const folderPaths = getAllFoldersFromFolderStructures(musicFolders);
-
-  for (const folderPath of folderPaths) {
-    closeAbortController(folderPath.path);
-  }
-  logger.info('Closed all folders watches successfully.');
 };
 
 export const saveFolderStructures = async (
@@ -119,13 +109,12 @@ export const saveFolderStructures = async (
     for (const structure of structures) {
       musicFolders = updateStructure(structure, musicFolders);
     }
-    if (resetWatchers) clearAllFolderWatches();
 
     const result = await saveAllFolderStructures(musicFolders, trx);
     return result;
   });
 
-  if (resetWatchers) addWatchersToFolders();
+  if (resetWatchers) await Promise.all([addWatchersToFolders(), addWatchersToParentFolders()]);
   return data;
 };
 
@@ -148,7 +137,7 @@ const parseFolderStructuresForSongPaths = async (folderStructures: FolderStructu
     )
     .flat();
   const allSongPaths = allFilesData.filter((file) => {
-    const fileExtension = path.extname(file.songPath);
+    const fileExtension = path.extname(file.songPath).toLowerCase();
     return supportedMusicExtensions.includes(fileExtension);
   });
 

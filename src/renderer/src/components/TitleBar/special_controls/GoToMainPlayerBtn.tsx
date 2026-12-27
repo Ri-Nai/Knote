@@ -1,6 +1,7 @@
 import { store } from '@renderer/store/store';
 import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
+import { useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../Button';
@@ -15,10 +16,29 @@ const GoToMainPlayerBtn = () => {
   // "Minimize" returns to where the user came from (a search page, a playlist, …) instead of
   // always landing on home. Home is only the fallback for the first page of a session, when
   // there is no history entry to go back to.
-  const exitFullScreenPlayer = () => {
+  const exitFullScreenPlayer = useCallback(() => {
+    window.api.windowControls.exitFullScreenApp();
     if (history.canGoBack()) history.back();
     else history.push('/main-player/home');
-  };
+  }, [history]);
+
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key !== 'Escape' ||
+        e.repeat ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        document.querySelector('[role="dialog"],[role="menu"]')
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      exitFullScreenPlayer();
+    }
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, [exitFullScreenPlayer]);
 
   return (
     <Button
@@ -29,7 +49,7 @@ const GoToMainPlayerBtn = () => {
       tooltipLabel={t('titleBar.exitFullScreenPlayer')}
       // `isActive` used to swap this icon's fill when home was the active route; the button no
       // longer points at a route, so the outlined glyph is always the right shape.
-      iconName="close_fullscreen"
+      iconName="expand_more"
       iconClassName="material-icons-round-outlined icon text-center text-xl leading-none transition-[background] ease-in-out"
     />
   );

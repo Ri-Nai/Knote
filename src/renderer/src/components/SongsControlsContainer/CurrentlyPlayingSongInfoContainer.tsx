@@ -1,16 +1,16 @@
+import { isNeteaseSongId, isNeteaseTrialPath } from '@common/netease';
 import { store } from '@renderer/store/store';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
 import { lazy, useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isNeteaseTrialPath } from '@common/netease';
-
 import DefaultSongCover from '../../assets/images/webp/song_cover_default.webp';
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 import Img from '../Img';
 import NavLink from '../NavLink';
 import SongArtist from '../SongsPage/SongArtist';
+import FavoriteControl from './FavoriteControl';
 import UpNextSongPopup from './UpNextSongPopup';
 
 const AddSongsToPlaylistsPrompt = lazy(() => import('../SongsPage/AddSongsToPlaylistsPrompt'));
@@ -99,12 +99,25 @@ const CurrentlyPlayingSongInfoContainer = () => {
         return artists
           .map((artist, i, artistArr) => {
             const arr = [
-              <SongArtist
-                key={artist.artistId}
-                artistId={artist.artistId}
-                name={artist.name}
-                isFromKnownSource={isKnownSource}
-              />
+              isNeteaseSongId(songId) ? (
+                <NavLink
+                  key={artist.artistId}
+                  to="/main-player/netease/artists/$artistId"
+                  params={{ artistId: String(artist.artistId) }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline"
+                  title={artist.name}
+                >
+                  {artist.name}
+                </NavLink>
+              ) : (
+                <SongArtist
+                  key={artist.artistId}
+                  artistId={artist.artistId}
+                  name={artist.name}
+                  isFromKnownSource={isKnownSource}
+                />
+              )
             ];
 
             if ((artists.length ?? 1) - 1 !== i)
@@ -118,7 +131,7 @@ const CurrentlyPlayingSongInfoContainer = () => {
           })
           .flat();
       }
-      return <span className="text-xs font-normal">{t('common.unknownArtist')}</span>;
+      return <span className="text-sm font-normal">{t('common.unknownArtist')}</span>;
     }
     return '';
   }, [currentSongData, t]);
@@ -264,11 +277,14 @@ const CurrentlyPlayingSongInfoContainer = () => {
                `before:absolute before:h-[85%] before:w-[85%] before:rounded-md before:bg-background-color-2 before:bg-dark-background-color-2 before:content-[''] after:absolute after:h-5 after:w-5 after:animate-spin-ease after:rounded-full after:border-2 after:border-[transparent] after:border-t-font-color-black after:content-[''] dark:after:border-t-font-color-white`
              } */}
         <Img
-          className="aspect-square h-full max-w-full cursor-pointer rounded-lg object-cover object-center shadow-xl"
+          className="aspect-square h-full max-w-full cursor-pointer rounded-xl object-cover object-center shadow-sm"
           src={currentSongData.artworkPath}
           fallbackSrc={DefaultSongCover}
           alt="Default song cover"
-          onClick={openFullScreenPlayer}
+          onClick={(e) => {
+            e.stopPropagation();
+            openFullScreenPlayer();
+          }}
           onContextMenu={(e) => {
             e.stopPropagation();
             updateContextMenuData(
@@ -281,17 +297,18 @@ const CurrentlyPlayingSongInfoContainer = () => {
           }}
         />
       </div>
-      <div className="song-info-container relative flex h-full w-full flex-col items-start justify-center drop-shadow-lg lg:ml-4 lg:w-full">
+      <div className="song-info-container relative flex h-full w-full flex-col items-start justify-center lg:ml-4 lg:w-full">
+        {!currentSongData.title && window.api.properties.platform === 'darwin' && (
+          <span className="mac-now-playing-idle">{t('sideBar.idle')}</span>
+        )}
         {currentSongData.title && (
           <div className="song-title flex w-full items-center">
             <NavLink
-              to="/main-player/songs/$songId"
-              params={{ songId: String(currentSongData.songId) }}
+              to="/fullscreen-player"
               onClick={(e) => e.stopPropagation()}
-              className={`text-font-color-highlight w-fit max-w-full cursor-pointer overflow-hidden text-2xl font-medium text-ellipsis whitespace-nowrap outline-offset-1 focus-visible:outline! ${
+              className={`text-font-color-highlight w-fit max-w-full cursor-pointer overflow-hidden text-lg font-semibold text-ellipsis whitespace-nowrap outline-offset-1 focus-visible:outline! ${
                 currentSongData.isKnownSource && 'hover:underline'
               }`}
-              disabled={!currentSongData.isKnownSource}
               id="currentSongTitle"
               title={currentSongData.title}
               onContextMenu={(e) => {
@@ -318,7 +335,7 @@ const CurrentlyPlayingSongInfoContainer = () => {
                 {t('netease.trialBadge').toUpperCase()}
               </span>
             )}
-            {!currentSongData.isKnownSource && (
+            {!currentSongData.isKnownSource && !isNeteaseSongId(currentSongData.songId) && (
               <span
                 className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight ml-2 cursor-pointer text-xl font-light hover:underline"
                 title="You are playing from an unknown source. Some features are disabled."
@@ -344,13 +361,14 @@ const CurrentlyPlayingSongInfoContainer = () => {
                   {songArtistsImages}
                 </span>
               )}
-            <span className="text-font-color-black/90 dark:text-font-color-white/90 flex w-3/4 grow-0 text-xs">
+            <span className="text-font-color-black/90 dark:text-font-color-white/90 flex w-3/4 grow-0 text-sm">
               {songArtists}
             </span>
           </div>
         )}
         <UpNextSongPopup onPopupAppears={(isVisible) => setIsNextSongPopupVisible(isVisible)} />
       </div>
+      {window.api.properties.platform === 'darwin' && currentSongData.title && <FavoriteControl />}
     </div>
   );
 };

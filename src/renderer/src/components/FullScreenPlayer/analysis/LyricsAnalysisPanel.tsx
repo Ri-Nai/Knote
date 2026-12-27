@@ -32,9 +32,12 @@ const LyricsAnalysisPanel = (props: Props) => {
   const { t } = useTranslation();
   const card = token?.card;
 
-  const hasPronunciation = card
-    ? Object.values(card.pronunciation).some((value) => Boolean(value))
-    : false;
+  // The normalizer uses the token itself as a fallback, which is not a reading.
+  const { value, ...readings } = card?.pronunciation ?? {};
+  const genericReading = value && value !== token?.text && !Object.values(readings).includes(value)
+    ? value
+    : undefined;
+  const hasPronunciation = Boolean(genericReading || Object.values(readings).some(Boolean));
 
   return (
     <aside
@@ -96,6 +99,8 @@ const LyricsAnalysisPanel = (props: Props) => {
               <h3 className="text-font-color-white/50 mt-2 mb-1 text-xs tracking-[0.2em] uppercase">
                 {t('lyricsAnalysis.pronunciation')}
               </h3>
+              {genericReading && <p>{genericReading}</p>}
+              <PronunciationRow label="Pinyin" value={card.pronunciation.pinyin} />
               <PronunciationRow label="IPA" value={card.pronunciation.ipa} />
               <PronunciationRow label="US" value={card.pronunciation.us} />
               <PronunciationRow label="UK" value={card.pronunciation.uk} />

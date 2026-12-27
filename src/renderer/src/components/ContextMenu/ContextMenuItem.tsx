@@ -1,6 +1,3 @@
-/* eslint-disable jsx-a11y/no-static-element-interactions */
-/* eslint-disable jsx-a11y/click-events-have-key-events */
-
 import { useContext } from 'react';
 
 import { AppUpdateContext } from '../../contexts/AppUpdateContext';
@@ -8,8 +5,12 @@ import { AppUpdateContext } from '../../contexts/AppUpdateContext';
 const ContextMenuItem = (props: ContextMenuItem) => {
   const { updateContextMenuData } = useContext(AppUpdateContext);
   return (
-    <div
-      className={`menu-item ${
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      disabled={props.isDisabled || !props.handlerFunction}
+      className={`menu-item w-full text-left ${
         props.class || ''
       } text-font-color-black hover:bg-context-menu-list-hover/75 dark:text-font-color-white dark:hover:bg-dark-context-menu-list-hover/25 flex cursor-pointer flex-row items-center px-4 py-1 text-sm font-light`}
       onClick={() => {
@@ -20,12 +21,12 @@ const ContextMenuItem = (props: ContextMenuItem) => {
       }}
     >
       {props.iconName && (
-        <span className={`material-icons-round icon mr-4 text-lg ${props.iconClassName}`}>
+        <span aria-hidden className={`material-icons-round icon mr-4 text-lg ${props.iconClassName}`}>
           {props.iconName}
         </span>
       )}{' '}
       {props.label}
-    </div>
+    </button>
   );
 };
 

@@ -31,7 +31,7 @@ export const LOCAL_STORAGE_DEFAULT_TEMPLATE: LocalStorage = {
     doNotShowHelpPageOnLyricsEditorStartUp: false,
     autoTranslateLyrics: false,
     autoConvertLyrics: false,
-    autoAnalyzeLyricsWithAi: true,
+    autoAnalyzeLyricsWithAi: false,
     neteaseSongQuality: 'standard',
     allowNeteaseTrialPlay: false,
     agreedAgreementVersion: 0

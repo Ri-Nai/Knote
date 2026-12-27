@@ -2,6 +2,7 @@ import NoSongsImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Song from '@renderer/components/SongsPage/Song';
 import { songFilterOptions, songSortOptions } from '@renderer/components/SongsPage/SongOptions';
@@ -160,6 +161,26 @@ function SongsPage() {
   //   overscan: 10,
   //   debug: true
   // });
+
+  if (window.api.properties.platform === 'darwin' && !songData?.length) {
+    return (
+      <LibraryEmptyState
+        title={t('common.song_other')}
+        icon="music_note"
+        clearFilter={
+          filteringOrder === 'notSelected'
+            ? undefined
+            : () =>
+                navigate({
+                  search: (prev) => ({ ...prev, filteringOrder: 'notSelected', scrollTopOffset: 0 })
+                })
+        }
+      >
+        <Button label={t('foldersPage.addFolder')} clickHandler={addNewSongs} />
+        <Button label={t('settingsPage.importAppData')} clickHandler={importAppData} />
+      </LibraryEmptyState>
+    );
+  }
 
   return (
     <MainContainer
@@ -366,7 +387,7 @@ function SongsPage() {
           />
         )}
       </div>
-      {songData === null && (
+      {!songData?.length && (
         <div className="no-songs-container text-font-color-black dark:text-font-color-white my-[8%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
           <Img src={NoSongsImage} alt="" className="mb-8 w-60" />
           <span>{t('songsPage.empty')}</span>

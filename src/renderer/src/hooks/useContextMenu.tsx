@@ -122,7 +122,6 @@ export function useContextMenu(): UseContextMenuReturn {
         type: 'CONTEXT_MENU_VISIBILITY_CHANGE',
         data: false
       });
-      store.state.contextMenuData.isVisible = false;
     }
   }, []);
 

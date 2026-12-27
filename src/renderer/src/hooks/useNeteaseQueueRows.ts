@@ -1,61 +1,67 @@
 import { isNeteaseSongId, tryDecodeNeteaseSongId } from '@common/netease';
-import { useMemo } from 'react';
+import type { NeteaseSongSummary } from '@common/netease';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { neteaseQuery } from '../queries/netease';
-import type { NeteaseSongSummary } from '@common/netease';
+import { songQuery } from '../queries/songs';
 
 export type QueueRowData =
   | { kind: 'local'; song: SongData }
-  | { kind: 'netease'; summary: NeteaseSongSummary };
+  | { kind: 'netease'; summary: NeteaseSongSummary }
+  | { kind: 'missing'; songId: number };
 
-/**
- * Merges the current queue into renderable rows: local song ids resolve through the regular songs
- * query (whose cache already holds the page data), while NetEase sentinel ids are fetched in one
- * batched query. Rows keep the queue's order so drag-and-drop indexes stay valid.
- *
- * Returns `undefined` while local rows are still loading so the queue page can keep its existing
- * loading behavior.
- */
-export function useNeteaseQueueRows(
-  currentQueue: number[],
-  localSongs: SongData[] | undefined
-): QueueRowData[] | undefined {
-  const neteaseIds = useMemo(
-    () =>
-      currentQueue
-        .map((songId) => tryDecodeNeteaseSongId(songId))
-        .filter((neteaseId): neteaseId is number => neteaseId !== null),
+// The virtual list, drag indices and player cursor must always have the same cardinality.
+export function joinQueueRows(
+  ids: number[],
+  local: SongData[],
+  online: NeteaseSongSummary[]
+): QueueRowData[] {
+  const localById = new Map(local.map((song) => [song.songId, song]));
+  const onlineById = new Map(online.map((song) => [song.songId, song]));
+  return ids.map((songId) => {
+    const summary = onlineById.get(songId);
+    if (summary) return { kind: 'netease', summary };
+    const song = localById.get(songId);
+    return song ? { kind: 'local', song } : { kind: 'missing', songId };
+  });
+}
+
+export const movedPosition = (current: number, from: number, to: number) => {
+  if (current === from) return to;
+  if (from < current && current <= to) return current - 1;
+  if (to <= current && current < from) return current + 1;
+  return current;
+};
+
+export function useNeteaseQueueRows(currentQueue: number[]) {
+  const localIds = useMemo(
+    () => [...new Set(currentQueue.filter((id) => !isNeteaseSongId(id)))],
     [currentQueue]
   );
-
-  const { data: summaries = [] } = useQuery({
-    ...neteaseQuery.songSummaries(neteaseIds),
-    enabled: neteaseIds.length > 0,
-    // Sentinel ids only exist online; retrying would hammer the API for removed songs.
+  const onlineIds = useMemo(
+    () => [
+      ...new Set(currentQueue.filter(isNeteaseSongId).map((id) => tryDecodeNeteaseSongId(id)!))
+    ],
+    [currentQueue]
+  );
+  const local = useQuery({ ...songQuery.queue(localIds), enabled: localIds.length > 0 });
+  const online = useQuery({
+    ...neteaseQuery.songSummaries(onlineIds),
+    enabled: onlineIds.length > 0,
     retry: false
   });
-
-  const summariesById = useMemo(() => {
-    const map = new Map<number, NeteaseSongSummary>();
-    for (const summary of summaries) map.set(summary.neteaseSongId, summary);
-    return map;
-  }, [summaries]);
-
-  return useMemo(() => {
-    if (localSongs === undefined) return undefined;
-
-    const localById = new Map(localSongs.map((song) => [song.songId, song]));
-
-    return currentQueue.map((songId): QueueRowData | null => {
-      if (isNeteaseSongId(songId)) {
-        // Negative ids always decode (the helper only rejects non-negative ones).
-        const neteaseId = tryDecodeNeteaseSongId(songId)!;
-        const summary = summariesById.get(neteaseId);
-        return summary ? { kind: 'netease', summary } : null;
-      }
-      const song = localById.get(songId);
-      return song ? { kind: 'local', song } : null;
-    }).filter((row): row is QueueRowData => row !== null);
-  }, [currentQueue, localSongs, summariesById]);
+  const rows = useMemo(
+    () => joinQueueRows(currentQueue, local.data ?? [], online.data ?? []),
+    [currentQueue, local.data, online.data]
+  );
+  return {
+    rows,
+    pending: local.isFetching || online.isFetching,
+    incomplete: rows.some((row) => row.kind === 'missing'),
+    retry: () => {
+      if (localIds.length) void local.refetch();
+      if (onlineIds.length) void online.refetch();
+    }
+  };
 }

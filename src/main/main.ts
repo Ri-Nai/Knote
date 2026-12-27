@@ -48,9 +48,11 @@ import resetAppData from './resetAppData';
 import { savePendingSongLyrics } from './saveLyricsToSong';
 import checkForUpdates from './update';
 import { savePendingMetadataUpdates } from './updateSong/updateSongId3Tags';
+import { externalWebLink } from './utils/mediaRequest';
 
 // / / / / / / / CONSTANTS / / / / / / / / /
 const DEFAULT_APP_PROTOCOL = 'knote';
+const isPreview = app.getName() === 'Knote Preview';
 
 const MAIN_WINDOW_MIN_SIZE_X = 700;
 const MAIN_WINDOW_MIN_SIZE_Y = 500;
@@ -237,7 +239,9 @@ const createWindow = async () => {
     visualEffectState: 'followWindow',
     roundedCorners: true,
     frame: false,
-    backgroundColor: await getBackgroundColor(),
+    ...(process.platform === 'darwin'
+      ? { vibrancy: 'sidebar' as const, trafficLightPosition: { x: 18, y: 18 } }
+      : { backgroundColor: await getBackgroundColor() }),
     icon: appIcon,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     show: false
@@ -256,8 +260,15 @@ const createWindow = async () => {
       addWatchersToParentFolders();
     }
   });
+  // Hash navigation stays inside the SPA. Never replace its privileged document.
+  mainWindow.webContents.on('will-navigate', (event, target) => {
+    if (target.split('#')[0] !== mainWindow.webContents.getURL().split('#')[0])
+      event.preventDefault();
+  });
   mainWindow.webContents.setWindowOpenHandler((data: { url: string }) => {
-    shell.openExternal(data.url);
+    const link = externalWebLink(data.url);
+    if (link)
+      void shell.openExternal(link).catch(() => logger.warn('Unable to open browser link.'));
     return { action: 'deny' };
   });
 
@@ -299,7 +310,7 @@ app
 
     if (windowState === 'maximized') mainWindow.maximize();
 
-    if (!app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
+    if (!isPreview && !app.isDefaultProtocolClient(DEFAULT_APP_PROTOCOL)) {
       logger.info(
         'No default protocol registered. Starting the default protocol registration process.'
       );
@@ -365,7 +376,6 @@ app
 
     app.on('will-finish-launching', () => {
       crashReporter.start({ uploadToServer: false });
-      logger.debug(`App startup command line arguments`, { args: process.argv });
     });
 
     mainWindow.webContents.addListener('zoom-changed', (_, dir) =>
@@ -385,7 +395,7 @@ app
       initializeIPC(mainWindow, abortController.signal);
       void revalidateNeteaseSession();
       flushScrobbleQueue();
-      checkForUpdates();
+      if (!isPreview) checkForUpdates();
       //  / / / / / / / / / / / GLOBAL SHORTCUTS / / / / / / / / / / / / / /
       // globalShortcut.register('F5', () => {
       //   const isFocused = mainWindow.isFocused();
@@ -526,64 +536,6 @@ function addEventsToCache(dataType: DataUpdateEventTypes, data = [] as number[],
   return dataEventsCache.push(obj);
 }
 
-// function registerFileProtocol(request: { url: string }, callback: (arg: string) => void) {
-//   const urlWithQueries = decodeURI(request.url).replace(
-//     /knote:[/\\]{1,2}localfiles[/\\]{1,2}/gm,
-//     ''
-//   );
-
-//   try {
-//     const [url] = urlWithQueries.split('?');
-//     return callback(url);
-
-//   } catch (error) {
-//     logger.error(`Failed to locate a resource in the system.`, { urlWithQueries, error });
-//     return callback('404');
-//   }
-// }
-
-// const handleFileProtocol = async (request: GlobalRequest): Promise<GlobalResponse> => {
-//   try {
-//     const urlWithQueries = decodeURI(request.url).replace(
-//       /(knote:[\/\\]{1,2}localfiles[\/\\]{1,2})|(\?ts\=\d+$)?/gm,
-//       ''
-//     );
-//     let [fileDir] = urlWithQueries.split('?');
-
-//     if (os.platform() === 'darwin') fileDir = '/' + fileDir;
-
-//     // logger.verbose('Serving file from knote://', { filePath });
-
-//     const asFileUrl = pathToFileURL(fileDir).toString();
-//     const filePath = fileURLToPath(asFileUrl);
-
-//     if (filePath.startsWith('..')) {
-//       return new Response('Invalid URL (not absolute)', {
-//         status: 400
-//       });
-//     }
-
-//     const rangeHeader = request.headers.get('Range');
-//     let response;
-//     if (!rangeHeader) {
-//       response = await net.fetch(asFileUrl);
-//     } else {
-//       response = await net.fetch(asFileUrl, {
-//         headers: {
-//           Range: rangeHeader
-//         }
-//       });
-//     }
-
-//     response.headers.set('X-Content-Type-Options', 'nosniff');
-
-//     return response;
-//   } catch (error) {
-//     logger.error('Error handling media protocol:', { error });
-//     return new Response('Internal Server Error', { status: 500 });
-//   }
-// };
-
 export const setCurrentSongPath = (songPath: string) => {
   currentSongPath = songPath;
   savePendingSongLyrics(currentSongPath, false);
@@ -593,7 +545,7 @@ export const setCurrentSongPath = (songPath: string) => {
 export const getCurrentSongPath = () => currentSongPath;
 
 function manageAuthServices(url: string) {
-  logger.debug('URL selected for auth service', { url });
+  if (!url.startsWith('knote://auth?')) return undefined;
   const { searchParams } = new URL(url);
 
   if (searchParams.has('service')) {

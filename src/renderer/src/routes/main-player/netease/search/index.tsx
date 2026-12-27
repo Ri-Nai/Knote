@@ -5,14 +5,16 @@ import NeteaseArtistCard from '@renderer/components/Netease/NeteaseArtistCard';
 import NeteasePlaylistCard from '@renderer/components/Netease/NeteasePlaylistCard';
 import NeteaseSearchInput from '@renderer/components/Netease/NeteaseSearchInput';
 import NeteaseSongRow from '@renderer/components/Netease/NeteaseSongRow';
+import QueryStatus from '@renderer/components/Netease/QueryStatus';
+import SongColumns from '@renderer/components/Netease/SongColumns';
 import SecondaryContainer from '@renderer/components/SecondaryContainer';
 import { neteaseQuery } from '@renderer/queries/netease';
 import { useThrottledCallback } from '@tanstack/react-pacer';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { z } from 'zod';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 
 export type NeteaseSearchFilter = 'songs' | 'albums' | 'artists' | 'playlists';
 
@@ -53,6 +55,7 @@ function NeteaseSearchPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const { keyword, filterBy = 'songs' } = Route.useSearch();
 
+  const mac = window.api.properties.platform === 'darwin';
   const searchContainerRef = useRef(null);
   const [searchText, setSearchText] = useState(keyword);
 
@@ -73,7 +76,12 @@ function NeteaseSearchPage() {
 
   const trimmedKeyword = (keyword ?? '').trim();
 
-  const { data: searchResults, isFetching } = useQuery({
+  const {
+    data: searchResults,
+    isFetching,
+    isError,
+    refetch
+  } = useQuery({
     ...neteaseQuery.search({
       keywords: trimmedKeyword,
       type: FILTER_TO_SEARCH_TYPE[filterBy]
@@ -95,7 +103,7 @@ function NeteaseSearchPage() {
 
   return (
     <MainContainer
-      className="netease-search-page h-full! overflow-hidden [scrollbar-gutter:stable] pb-0! pl-8!"
+      className="netease-search-page h-full! [scrollbar-gutter:stable] overflow-hidden pb-0! pl-8!"
       ref={searchContainerRef}
     >
       <div className="search-controls-container">
@@ -125,8 +133,12 @@ function NeteaseSearchPage() {
                 <Button
                   className={`appear-from-bottom text-font-color-black mr-0! flex w-fit cursor-pointer list-none items-center !border-0 outline-offset-1 transition-[width,background,color] duration-200 focus-visible:!outline ${
                     filterBy === filter.value
-                      ? 'active bg-background-color-3 dark:bg-dark-background-color-3 dark:text-font-color-black!'
-                      : 'bg-background-color-2 hover:bg-background-color-3 dark:bg-dark-background-color-2 dark:text-font-color-white dark:hover:bg-dark-background-color-3 dark:hover:text-font-color-black!'
+                      ? mac
+                        ? 'active'
+                        : 'active bg-background-color-3 dark:bg-dark-background-color-3 dark:text-font-color-black!'
+                      : mac
+                        ? ''
+                        : 'bg-background-color-2 hover:bg-background-color-3 dark:bg-dark-background-color-2 dark:text-font-color-white dark:hover:bg-dark-background-color-3 dark:hover:text-font-color-black!'
                   }`}
                   clickHandler={() => {
                     navigate({ search: (prev) => ({ ...prev, filterBy: filter.value }) });
@@ -149,39 +161,51 @@ function NeteaseSearchPage() {
           <div className="text-sm opacity-60">{t('netease.searchStartHint')}</div>
         )}
 
-        {trimmedKeyword.length > 0 && filterBy === 'songs' && (searchResults?.songs?.length ?? 0) > 0 && (
-          <div className="songs-search-results-container pb-8">
-            {searchResults?.songs.map((song, index) => (
-              <NeteaseSongRow key={song.songId} index={index} summary={song} />
-            ))}
-          </div>
-        )}
+        {trimmedKeyword.length > 0 &&
+          filterBy === 'songs' &&
+          (searchResults?.songs?.length ?? 0) > 0 && (
+            <div className="songs-search-results-container pb-8">
+              <SongColumns />
+              {searchResults?.songs.map((song, index) => (
+                <NeteaseSongRow key={song.songId} index={index} summary={song} />
+              ))}
+            </div>
+          )}
 
-        {trimmedKeyword.length > 0 && filterBy === 'albums' && (searchResults?.albums?.length ?? 0) > 0 && (
-          <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
-            {searchResults?.albums.map((album) => (
-              <NeteaseAlbumCard key={album.albumId} album={album} />
-            ))}
-          </SecondaryContainer>
-        )}
+        {trimmedKeyword.length > 0 &&
+          filterBy === 'albums' &&
+          (searchResults?.albums?.length ?? 0) > 0 && (
+            <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
+              {searchResults?.albums.map((album) => (
+                <NeteaseAlbumCard key={album.albumId} album={album} />
+              ))}
+            </SecondaryContainer>
+          )}
 
-        {trimmedKeyword.length > 0 && filterBy === 'artists' && (searchResults?.artists?.length ?? 0) > 0 && (
-          <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
-            {searchResults?.artists.map((artist) => (
-              <NeteaseArtistCard key={artist.artistId} artist={artist} />
-            ))}
-          </SecondaryContainer>
-        )}
+        {trimmedKeyword.length > 0 &&
+          filterBy === 'artists' &&
+          (searchResults?.artists?.length ?? 0) > 0 && (
+            <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
+              {searchResults?.artists.map((artist) => (
+                <NeteaseArtistCard key={artist.artistId} artist={artist} />
+              ))}
+            </SecondaryContainer>
+          )}
 
-        {trimmedKeyword.length > 0 && filterBy === 'playlists' && (searchResults?.playlists?.length ?? 0) > 0 && (
-          <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
-            {searchResults?.playlists.map((playlist) => (
-              <NeteasePlaylistCard key={playlist.playlistId} playlist={playlist} />
-            ))}
-          </SecondaryContainer>
-        )}
+        {trimmedKeyword.length > 0 &&
+          filterBy === 'playlists' &&
+          (searchResults?.playlists?.length ?? 0) > 0 && (
+            <SecondaryContainer className="flex flex-wrap pb-8 pl-0!">
+              {searchResults?.playlists.map((playlist) => (
+                <NeteasePlaylistCard key={playlist.playlistId} playlist={playlist} />
+              ))}
+            </SecondaryContainer>
+          )}
 
-        {trimmedKeyword.length > 0 && !isFetching && !hasResults && (
+        {trimmedKeyword.length > 0 && !hasResults && (isFetching || isError) && (
+          <QueryStatus failed={isError && !isFetching} retry={() => void refetch()} />
+        )}
+        {trimmedKeyword.length > 0 && !isFetching && !isError && !hasResults && (
           <div className="no-netease-search-results-container my-[10%] flex h-full w-full flex-col items-center justify-center text-center text-xl">
             <span className="material-icons-round-outlined text-font-color-highlight dark:text-dark-font-color-highlight mb-4 text-6xl">
               search_off

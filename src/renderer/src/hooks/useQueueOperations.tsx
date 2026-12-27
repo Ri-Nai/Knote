@@ -46,7 +46,7 @@ export function useQueueOperations() {
       queue.addSongIdsToNext(songIds);
       // Store sync happens automatically via queueSingleton event listeners
     },
-    []
+    [queue]
   );
 
   /**
@@ -64,7 +64,7 @@ export function useQueueOperations() {
       queue.addSongIdsToEnd(songIds);
       // Store sync happens automatically via queueSingleton event listeners
     },
-    []
+    [queue]
   );
 
   /**
@@ -75,7 +75,7 @@ export function useQueueOperations() {
   const removeSongs = useCallback((songIds: number[]) => {
     songIds.forEach((id) => queue.removeSongId(id));
     // Store sync happens automatically via queueSingleton event listeners
-  }, []);
+  }, [queue]);
 
   /**
    * Replace the entire queue with new songs and optionally start at a specific position.
@@ -89,14 +89,14 @@ export function useQueueOperations() {
       queue.replaceQueue(songIds, startPosition, true, metadata);
       // Store sync happens automatically via queueSingleton event listeners
     },
-    []
+    [queue]
   );
 
   /** Clear the entire queue. */
   const clearQueue = useCallback(() => {
     queue.clear();
     // Store sync happens automatically via queueSingleton event listeners
-  }, []);
+  }, [queue]);
 
   /**
    * Toggle shuffle mode for the queue.
@@ -107,10 +107,11 @@ export function useQueueOperations() {
     if (isShuffled) {
       queue.shuffle();
     } else {
-      queue.restoreFromShuffle(queue.currentSongId || undefined);
+      const current = getQueue().currentSongId;
+      queue.restoreFromShuffle(current ?? undefined);
     }
     // Store sync happens automatically via queueSingleton event listeners
-  }, []);
+  }, [queue]);
 
   /**
    * Play a specific song from the queue by its position.
@@ -120,7 +121,7 @@ export function useQueueOperations() {
   const playSongAtPosition = useCallback((position: number) => {
     queue.moveToPosition(position);
     // Store sync happens automatically via queueSingleton event listeners
-  }, []);
+  }, [queue]);
 
   return {
     addToNext,

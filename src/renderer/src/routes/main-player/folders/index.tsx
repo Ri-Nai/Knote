@@ -2,6 +2,7 @@ import NoFoldersImage from '@assets/images/svg/Empty Inbox _Monochromatic.svg';
 import Button from '@renderer/components/Button';
 import Dropdown from '@renderer/components/Dropdown';
 import Img from '@renderer/components/Img';
+import LibraryEmptyState from '@renderer/components/LibraryEmptyState';
 import MainContainer from '@renderer/components/MainContainer';
 import Folder from '@renderer/components/MusicFoldersPage/Folder';
 import { folderDropdownOptions } from '@renderer/components/MusicFoldersPage/folderOptions';
@@ -136,6 +137,15 @@ function MusicFoldersPage() {
     },
     []
   );
+
+  if (window.api.properties.platform === 'darwin' && !musicFolders?.length) {
+    return (
+      <LibraryEmptyState title={t('common.folder_other')} icon="folder">
+        <Button label={t('foldersPage.addFolder')} clickHandler={addNewFolder} />
+        <Button label={t('settingsPage.importAppData')} clickHandler={importAppData} />
+      </LibraryEmptyState>
+    );
+  }
 
   return (
     <MainContainer

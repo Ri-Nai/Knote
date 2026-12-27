@@ -157,6 +157,9 @@ export interface LyricsAnalysisProviderProfileInput {
 }
 
 export interface LyricsAnalysisProviderTestResult {
+  /** Only forward known 429 signals, never a provider's raw response. */
+  limitReason?: 'quota' | 'rate';
+  retryAfterMs?: number;
   ok: boolean;
   message: string;
   statusCode?: number;

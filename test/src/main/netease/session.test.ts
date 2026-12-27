@@ -1,4 +1,10 @@
+import { safeStorage } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const decryptedCookies = (state: { cookiesEncrypted: string; cookiesPlain?: unknown }) => {
+  expect(state.cookiesPlain).toBeUndefined();
+  return JSON.parse(safeStorage.decryptString(Buffer.from(state.cookiesEncrypted, 'base64')));
+};
 
 const fsMock = vi.hoisted(() => ({
   readFile: vi.fn(),
@@ -13,7 +19,11 @@ vi.mock('electron', async (importOriginal) => {
   return {
     ...actual,
     app: { ...actual.app, getPath: vi.fn(() => '/mock/user/data') },
-    safeStorage: { isEncryptionAvailable: vi.fn(() => false) }
+    safeStorage: {
+      isEncryptionAvailable: vi.fn(() => true),
+      encryptString: (value: string) => Buffer.from(value),
+      decryptString: (value: Buffer) => value.toString()
+    }
   };
 });
 
@@ -77,7 +87,7 @@ describe('writeNeteaseSession', () => {
     const [, written] = fsMock.writeFile.mock.calls[0];
     const state = JSON.parse(written);
     expect(state.version).toBe(2);
-    expect(state.cookiesPlain).toMatchObject({
+    expect(decryptedCookies(state)).toMatchObject({
       deviceId: 'D'.repeat(52),
       MUSIC_U: 'new',
       __csrf: 't'
@@ -93,7 +103,7 @@ describe('writeNeteaseSession', () => {
 
     const [, written] = fsMock.writeFile.mock.calls[0];
     const state = JSON.parse(written);
-    expect(state.cookiesPlain.MUSIC_U).toBe('renewed');
+    expect(decryptedCookies(state).MUSIC_U).toBe('renewed');
     expect(state.profile.userId).toBe(1);
   });
 });
@@ -102,11 +112,18 @@ describe('patchNeteaseSession', () => {
   test('merges parsed set-cookie lines into the stored session', async () => {
     fsMock.readFile.mockResolvedValue(storedFile({ MUSIC_U: 'old', deviceId: 'D' }));
 
-    await patchNeteaseSession(['MUSIC_U=fresh; Path=/; Domain=music.163.com', 'NMTID=00Ox; Path=/']);
+    await patchNeteaseSession([
+      'MUSIC_U=fresh; Path=/; Domain=music.163.com',
+      'NMTID=00Ox; Path=/'
+    ]);
 
     const [, written] = fsMock.writeFile.mock.calls[0];
     const state = JSON.parse(written);
-    expect(state.cookiesPlain).toMatchObject({ MUSIC_U: 'fresh', deviceId: 'D', NMTID: '00Ox' });
+    expect(decryptedCookies(state)).toMatchObject({
+      MUSIC_U: 'fresh',
+      deviceId: 'D',
+      NMTID: '00Ox'
+    });
   });
 
   test('is a no-op when the patch is empty', async () => {
@@ -122,5 +139,41 @@ describe('clearNeteaseSession', () => {
   test('removes the session file', async () => {
     await clearNeteaseSession();
     expect(fsMock.rm).toHaveBeenCalledWith('/mock/user/data/netease-session.json', { force: true });
+  });
+});
+
+describe('session persistence boundaries', () => {
+  test('never downgrades a login to plain cookies', async () => {
+    fsMock.readFile.mockResolvedValue(storedFile({ MUSIC_A: 'guest' }));
+    vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false);
+    await expect(writeNeteaseSession('MUSIC_U=private')).rejects.toThrow(
+      'SECURE_STORAGE_UNAVAILABLE'
+    );
+    expect(fsMock.writeFile).not.toHaveBeenCalled();
+  });
+
+  test('does not replace an unreadable session with a guest', async () => {
+    fsMock.readFile.mockResolvedValue('{');
+    await expect(writeNeteaseSession({ MUSIC_A: 'guest' })).rejects.toThrow(
+      'NETEASE_SESSION_UNREADABLE'
+    );
+    expect(fsMock.writeFile).not.toHaveBeenCalled();
+  });
+
+  test('a delayed renewal cannot resurrect a signed-out session', async () => {
+    fsMock.readFile.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    await patchNeteaseSession(['MUSIC_U=late'], {}, { session: 'old' });
+    expect(fsMock.writeFile).not.toHaveBeenCalled();
+  });
+
+  test('legacy reads do not enqueue a second write, new login drops the old profile', async () => {
+    fsMock.readFile.mockResolvedValue(
+      JSON.stringify({ cookiePlain: 'MUSIC_U=old', profile: { userId: 4 } })
+    );
+    expect((await readNeteaseSession())?.cookies.MUSIC_U).toBe('old');
+    expect(fsMock.writeFile).not.toHaveBeenCalled();
+    await writeNeteaseSession('MUSIC_U=new', undefined, true);
+    expect(fsMock.writeFile).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fsMock.writeFile.mock.calls[0][1]).profile).toBeUndefined();
   });
 });

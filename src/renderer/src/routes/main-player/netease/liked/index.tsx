@@ -1,3 +1,7 @@
+import QueryStatus from '@renderer/components/Netease/QueryStatus';
+import TrackCollection from '@renderer/components/Netease/TrackCollection';
+import { useQueueOperations } from '@renderer/hooks/useQueueOperations';
+import FavoritesCover from '@assets/images/webp/favorites-playlist-icon.webp';
 import MainContainer from '@renderer/components/MainContainer';
 import NeteaseSongRow from '@renderer/components/Netease/NeteaseSongRow';
 import TitleContainer from '@renderer/components/TitleContainer';
@@ -24,13 +28,14 @@ export const Route = createFileRoute('/main-player/netease/liked/')({
 
 /** The logged-in user's liked ("favorite") NetEase songs, mirroring local playlist detail lists. */
 function NeteaseLikedSongsPage() {
-  const { profile, isLoggedIn, isLoading } = useNeteaseSession();
+  const { profile, isLoggedIn, isLoading, isError: sessionFailed, refetch: reloadSession } = useNeteaseSession();
   const { scrollTopOffset } = Route.useSearch({ select: (s) => ({ scrollTopOffset: s.scrollTopOffset }) });
 
-  const { createQueue, playSong } = useContext(AppUpdateContext);
+  const { addToEnd } = useQueueOperations();
+  const { createQueue, playSong, addNewNotifications } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
-  const { data: songs = [], isFetching } = useQuery({
+  const { data: songs = [], isFetching, isError, refetch } = useQuery({
     ...neteaseQuery.likedSongs(profile?.userId ?? 0),
     enabled: isLoggedIn && !!profile?.userId,
     staleTime: 5 * 60_000
@@ -54,12 +59,39 @@ function NeteaseLikedSongsPage() {
     songs.reduce((prev, current) => prev + current.duration, 0)
   ).timeString;
 
+  if (sessionFailed && !profile) return <QueryStatus failed retry={() => void reloadSession()} />;
+  if (isLoading || (isLoggedIn && !songs.length && (isFetching || isError))) {
+    return <QueryStatus failed={isError && !isFetching} retry={() => void refetch()} />;
+  }
+  if (window.api.properties.platform === 'darwin' && isLoggedIn && songs.length) {
+    const ids = songs.map(song => song.songId);
+    return (
+      <TrackCollection
+        kind="playlist"
+        title={t('netease.likedSongs')}
+        cover={songs[0].cover || FavoritesCover}
+        fallback={FavoritesCover}
+        byline={profile?.nickname}
+        duration={playlistDuration}
+        songs={songs}
+        offset={scrollTopOffset}
+        playAll={() => createQueue(ids, 'playlist', false, undefined, true)}
+        shuffle={() => createQueue(ids, 'playlist', true, undefined, true)}
+        enqueue={() => {
+          addToEnd(ids);
+          addNewNotifications([{id:'enqueueLiked', duration:3000, content:t('notifications.addedToQueue',{count:ids.length})}]);
+        }}
+        play={handleRowPlayClick}
+      />
+    );
+  }
+
   return (
     <MainContainer className="netease-liked-songs-container appear-from-bottom h-full! px-8 pr-0! pb-0!">
       <TitleContainer
         title={t('netease.likedSongs')}
         className="pr-4"
-        buttons={[
+        buttons={!songs.length ? [] : [
           {
             label: t('common.playAll'),
             iconName: 'play_arrow',
@@ -91,7 +123,7 @@ function NeteaseLikedSongsPage() {
 
       {!isLoggedIn && !isLoading && <NeteaseNotLoggedInNotice />}
 
-      {isLoggedIn && (
+      {isLoggedIn && songs.length > 0 && (
         <VirtualizedList
           data={songs}
           fixedItemHeight={60}
@@ -110,14 +142,6 @@ function NeteaseLikedSongsPage() {
       {isLoggedIn && songs.length > 0 && (
         <div className="netease-liked-summary text-font-color-black dark:text-font-color-white ml-8 mt-4 text-sm opacity-60">
           {t('common.songWithCount', { count: songs.length })} • {playlistDuration}
-        </div>
-      )}
-
-      {isLoggedIn && songs.length === 0 && (isFetching || isLoading) && (
-        <div className="loading-container flex h-full items-center justify-center">
-          <span className="material-icons-round-outlined animate-spin text-4xl opacity-60">
-            progress_activity
-          </span>
         </div>
       )}
 

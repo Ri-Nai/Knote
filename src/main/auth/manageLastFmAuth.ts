@@ -23,19 +23,17 @@ const manageLastFmAuth = async (token: string) => {
 
     const sig = createLastFmAuthSignature(token, LAST_FM_API_KEY);
 
-    const url = new URL('http://ws.audioscrobbler.com/2.0/');
+    const url = new URL('https://ws.audioscrobbler.com/2.0/');
     url.searchParams.set('method', 'auth.getSession');
     url.searchParams.set('api_key', LAST_FM_API_KEY);
     url.searchParams.set('format', 'json');
     url.searchParams.set('token', token);
     url.searchParams.set('api_sig', sig);
 
-    logger.debug('LastFM Auth url', { url: url.href });
 
     const res = await fetch(url);
     const json: LastFMSessionGetResponse = await res.json();
 
-    logger.verbose('LastFM JSON result', { json });
     if ('session' in json) {
       const { key, name } = json.session;
       const encryptedKey = encrypt(key);
@@ -48,7 +46,7 @@ const manageLastFmAuth = async (token: string) => {
     }
 
     const errMessage = 'Session not found in LastFM response.';
-    logger.error(errMessage, { json });
+    logger.error(errMessage);
     throw new Error(errMessage);
   } catch (error) {
     return logger.error('Error occurred when authenticating LastFM user data.', { error });

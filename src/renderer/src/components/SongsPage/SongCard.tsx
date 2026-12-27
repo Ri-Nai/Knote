@@ -83,16 +83,7 @@ const SongCard = (props: SongCardProp) => {
   const [isSongAFavorite, setIsSongAFavorite] = useState(
     songId === currentSongData.songId ? currentSongData.isAFavorite : isAFavorite
   );
-  const [isSongPlaying, setIsSongPlaying] = useState(
-    currentSongData ? currentSongData.songId === songId && isCurrentSongPlaying : false
-  );
-  useEffect(() => {
-    setIsSongPlaying(() => {
-      if (currentSongData) return currentSongData.songId === songId && isCurrentSongPlaying;
-      return false;
-    });
-  }, [currentSongData?.songId, isCurrentSongPlaying, songId]);
-
+  const isSongPlaying = currentSongData.songId === songId && isCurrentSongPlaying;
   useEffect(() => {
     setIsSongAFavorite(() => {
       if (currentSongData?.songId === songId) return currentSongData.isAFavorite;
@@ -144,13 +135,9 @@ const SongCard = (props: SongCardProp) => {
   const handleLikeButtonClick = useCallback(() => {
     window.api.playerControls
       .toggleLikeSongs([songId], !isSongAFavorite)
-      .then((res) => {
-        if (res && res.likes.length + res.dislikes.length > 0) {
-          if (currentSongData.songId === songId)
-            toggleIsFavorite(!currentSongData.isAFavorite, true);
-          return setIsSongAFavorite((prevData) => !prevData);
-        }
-        return undefined;
+      .then(() => {
+        if (store.state.currentSongData.songId === songId) toggleIsFavorite(!isSongAFavorite, true);
+        return setIsSongAFavorite(!isSongAFavorite);
       })
       .catch((err) => {
         console.error(err);
@@ -163,15 +150,7 @@ const SongCard = (props: SongCardProp) => {
           }
         ]);
       });
-  }, [
-    addNewNotifications,
-    currentSongData.isAFavorite,
-    currentSongData.songId,
-    isSongAFavorite,
-    songId,
-    t,
-    toggleIsFavorite
-  ]);
+  }, [addNewNotifications, isSongAFavorite, songId, t, toggleIsFavorite]);
 
   const contextMenuItems: ContextMenuItem[] = useMemo(() => {
     const isMultipleSelectionsEnabled =
@@ -306,20 +285,12 @@ const SongCard = (props: SongCardProp) => {
           window.api.playerControls
             .toggleLikeSongs(isMultipleSelectionsEnabled ? [...songIds] : [songId])
             .then((res) => {
-              if (res && res.likes.length + res.dislikes.length > 0) {
-                if (isMultipleSelectionsEnabled) {
-                  for (let i = 0; i < songIds.length; i += 1) {
-                    const id = songIds[i];
-                    if (currentSongData.songId === id)
-                      toggleIsFavorite(!currentSongData.isAFavorite);
-                    if (id === songId) setIsSongAFavorite((prevState) => !prevState);
-                  }
-                } else {
-                  if (currentSongData.songId === songId)
-                    toggleIsFavorite(!currentSongData.isAFavorite);
-                  return setIsSongAFavorite((prevData) => !prevData);
-                }
-              }
+              if (!res) return undefined;
+              const current = store.state.currentSongData.songId;
+              if (res.likes.includes(current)) toggleIsFavorite(true, true);
+              if (res.dislikes.includes(current)) toggleIsFavorite(false, true);
+              if (res.likes.includes(songId)) setIsSongAFavorite(true);
+              if (res.dislikes.includes(songId)) setIsSongAFavorite(false);
               return undefined;
             })
             .catch((err) => console.error(err));
@@ -477,7 +448,6 @@ const SongCard = (props: SongCardProp) => {
     queue.position,
     queue.songIds,
     currentSongData.songId,
-    currentSongData.isAFavorite,
     updateQueueData,
     addNewNotifications,
     title,

@@ -1,4 +1,5 @@
 import NavLink, { type NavLinkProps } from '../NavLink';
+import MacSidebarIcon from './MacSidebarIcon';
 
 interface SideBarItems extends NavLinkProps {
   parentClassName: string;
@@ -7,16 +8,20 @@ interface SideBarItems extends NavLinkProps {
 }
 
 const SideBarItem = (props: SideBarItems) => {
-  const { parentClassName, icon, content, className } = props;
+  const { parentClassName, icon, content, className, ...link } = props;
 
   return (
     <NavLink
-      {...props}
-      className={`${
-        parentClassName
-      } ${className} text-font-color-black/70 hover:bg-background-color-1 dark:text-font-color-white dark:hover:bg-dark-background-color-1 [&.active]:bg-background-color-3! dark:[&.active]:bg-dark-background-color-3! dark:[&.active]:text-font-color-black! flex !h-12 w-[95%] !min-w-[3rem] shrink-0 cursor-pointer items-center rounded-r-3xl bg-[transparent] pl-4 text-xl font-medium outline-offset-2 transition-[background] duration-300 last:mt-auto last:!mb-0 focus-visible:!outline nth-last-2:mb-8`}
+      {...link}
+      className={`${parentClassName} ${className ?? ''} flex h-11 w-full shrink-0 cursor-pointer items-center overflow-hidden rounded-xl px-3 text-[17px] whitespace-nowrap outline-offset-1 last:mt-auto`}
     >
-      <span className="material-icons-round icon mr-5 text-2xl font-normal!">{icon}</span>
+      {window.api.properties.platform === 'darwin' ? (
+        <MacSidebarIcon name={icon} />
+      ) : (
+        <span aria-hidden className="material-icons-round icon mr-4 text-2xl">
+          {icon}
+        </span>
+      )}
       <span>{content}</span>
     </NavLink>
   );

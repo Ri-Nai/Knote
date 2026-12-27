@@ -42,12 +42,13 @@ const AgreementPrompt = (props: Props) => {
       <DialogBackdrop className="fixed inset-0 h-screen bg-black/50" />
       <div className="fixed inset-0 z-10 flex h-screen w-screen items-center justify-center overflow-y-auto p-4">
         <DialogPanel
+          data-agreement=""
           transition
           className="bg-background-color-1 dark:bg-dark-background-color-1 text-font-color-black dark:text-font-color-white relative flex max-h-[90%] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-xl"
         >
           <div className="shrink-0 px-6 pt-6 pb-2">
             <DialogTitle className="text-font-color-highlight dark:text-dark-font-color-highlight flex items-center text-2xl font-medium">
-              <span className="material-icons-round-outlined mr-2 text-3xl">gavel</span>
+              <span className="agreement-wordmark">Knote</span>
               {t('agreementPrompt.title')}
             </DialogTitle>
             <p className="mt-2 text-sm opacity-70">{t('agreementPrompt.intro')}</p>
