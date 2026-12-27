@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import packageFile from '../../../../package.json';
 import Button from './Button';
@@ -25,23 +25,9 @@ const ErrorPrompt = (props: ErrorPromptProps) => {
       </div>
       {message && <div>{message}</div>}
       {showSendFeedbackBtn && (
-        <>
-          <br />
-          <div>
-            <Trans
-              i18nKey="errorPrompt.sendErrorInfo"
-              components={{
-                Hyperlink1: (
-                  <Hyperlink
-                    noValidityCheck
-                    link="mailto:lichengyu2005119@gmail.com?subject=Regarding Knote&body=If you found a bug in the app, please try to attach the log file of the app with a detailed explanation of the bug.%0d%0a%0d%0aYou can get to it by going to  Settings > About > Open Log File."
-                  />
-                ),
-                Hyperlink2: <Hyperlink noValidityCheck linkTitle="" link={packageFile.bugs.url} />
-              }}
-            />
-          </div>
-        </>
+        <div className="mt-4">
+          <Hyperlink label={t('settingsPage.feedbackGuide')} link={packageFile.bugs.url} />
+        </div>
       )}
       <div className="buttons-container flex items-center justify-end">
         {onSkipSong && (

@@ -2,6 +2,8 @@
 
 预览版用于 Apple Silicon。它使用独立的应用标识和资料目录，关闭了自动检查更新与默认协议注册。多个版本的 Knote Preview 共享同一份预览版资料，更新前请退出旧预览版。预览包采用本机临时签名，未做 Apple 公证。
 
+在「设置 → 关于」中核对构建号和维护者。预览版的仓库入口指向 [Ri-Nai/Knote 的预览分支](https://github.com/Ri-Nai/Knote/tree/feat/mac-player-polish)。构建号及分支由 `package.json` 的 `preview` 字段控制，构建时写入应用。反馈前请阅读[贡献指南](../.github/contributing.md)。
+
 ## 从本地源码运行
 
 在包含本分支改动的项目根目录使用 pnpm 10.27.0。构建机器需要 macOS、原生 arm64 Node.js、Xcode 命令行工具和网络连接以安装依赖。此次验证使用 Node.js 25.2.1。

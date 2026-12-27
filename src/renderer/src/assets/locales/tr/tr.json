@@ -313,6 +313,8 @@
     "empty": "Türleri olmayan şarkılar. Evet, bunun ideal olmadığını biliyoruz."
   },
   "settingsPage": {
+    "feedbackGuide": "Geri bildirim ve katkılar",
+    "forkCredits": "Bakımını {{maintainer}} üstleniyor · Akiyama’nın Knote ve Sandakan’ın Nora projelerini temel alır",
     "settings": "Ayarlar",
     "appearance": "Görünüm",
     "changeTheme": "Uygulamanın temasını tercihiniz olarak değiştirin.",
@@ -419,7 +421,7 @@
     "storageMetricsGenerationError": "Görünüşe göre bizim tarafımızda bir şeyler ters gitti.",
     "about": "Hakkında",
     "releasedOn": "{{val, datetime}} tarihinde yayınlandı",
-    "noraGithubRepo": "Knote Github Deposu",
+    "projectRepository": "Knote GitHub Deposu",
     "noraDescription": "Knote, Electron ve React kullanılarak oluşturulmuş zarif bir müzik çalar.",
     "noraInspiration": "Piyush Mamidwar'dan <hyperlink>Android için Oto Music'ten</hyperlink> esinlenilmiştir.",
     "otoMusicOnPlayStore": "PlayStore'da Android için Oto Music",
@@ -439,12 +441,7 @@
     "songHistoryDeletionDisclaimer": "Bu eyleme devam etmeye karar verirseniz, daha önce ne dinlediğinizi göremezsiniz.",
     "songHistoryDeletionSuccess": "Şarkı geçmişi başarıyla temizlendi.",
     "exportAppData": "Uygulama Verilerini Dışa Aktar",
-    "importAppData": "Uygulama Verilerini İçe Aktar",
-    "createIssueOnKnoteGithubRepo": "$t üzerinde bir sorun oluştur (settingsPage.noraGithubRepo)",
-    "contact": "Uygulama hakkında hatalar, özellik istekleri vb. hakkında herhangi bir geri bildiriminiz varsa, lütfen <hyperlink>$t(settingsPage.createIssueOnKnoteGithubRepo)</hyperlink>",
-    "emailContact": "E - postam aracılığıyla benimle iletişime geçin.",
-    "loveKnote": "<span>Akiyama tarafından yapılmıştır</span>. <hyperlink>❤</hyperlink>",
-    "authorGithubProfile": "Akiyama'nın Github Profili"
+    "importAppData": "Uygulama Verilerini İçe Aktar"
   },
   "artistInfoPage": {
     "likeArtist": "{{name}} gibi",
@@ -807,8 +804,7 @@
     "title": "Sorumluluk Reddi - Musixmatch Şarkı Sözleri",
     "message": "<li> Musixmatch Şarkı Sözleri, bu yazılıma bir değerlendirme özelliği olarak eklenmiştir ve herhangi bir zamanda kaldırılabilir.</li><li>Knote, hiçbir şekilde Musixmatch Lyrics veya herhangi bir iştiraki veya yan kuruluşu ile bağlantılı, yetkili, bakımlı, sponsorlu veya onaylı değildir.</li><li> Bu uygulamanın geliştiricileri, Musixmatch Lyrics tarafından uygulanan telif haklarına uyarak kullanılması amaçlandığından, kullanıcılarının kişisel sorumluluğunu bu özelliği adil bir şekilde kullanmaya çağırır.</li>",
     "implementationNotice": "Fashni'den uygulama<hyperlink></hyperlink>.",
-    "hyperlinkTitle": "MxLRC Github Deposu",
-    "contactAboutComplaints": "Herhangi bir şikayetiniz varsa, <hyperlink>e - postam aracılığıyla benimle iletişime geçin.</hyperlink>."
+    "hyperlinkTitle": "MxLRC Github Deposu"
   },
   "musixmatchSettingsPrompt": {
     "title": "Musixmatch Ayarları",
@@ -844,11 +840,10 @@
     "title": "Results related to <span></span>"
   },
   "errorPrompt": {
-    "title": "Hata Oluştu",
-    "sendErrorInfo": "Lütfen uygulamayı iyileştirmek veya Github'da <hyperlink1>bir sorun oluşturmak</hyperlink1> için bize <hyperlink2>geri bildirim</hyperlink2> gönderin."
+    "title": "Hata Oluştu"
   },
   "openLinkConfirmPrompt": {
-    "description": "Sizi yönlendirecek bir bağlantı açmaya çalışıyorsunuz<span></span>.<br> Bu bağlantı varsayılan tarayıcınızdan açılacaktır.",
+    "destination": "Bu adres varsayılan tarayıcınızda açılacak.",
     "doNotVerifyLink": "Bir bağlantıyı açmaya çalışırken doğrulamayın.",
     "openLink": "Bağlantıyı Aç"
   },

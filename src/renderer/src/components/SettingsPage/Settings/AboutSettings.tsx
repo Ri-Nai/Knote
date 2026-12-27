@@ -6,7 +6,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import rawChangelog from '../../../../../../CHANGELOG.md?raw';
 import appLicense from '../../../../../../LICENSE.txt?raw';
 import openSourceLicenses from '../../../../../../open_source_licenses.txt?raw';
-import { version, author, homepage, bugs } from '../../../../../../package.json';
+import { version, author, homepage, bugs, preview } from '../../../../../../package.json';
 import GithubLightIcon from '../../../assets/images/svg/github-white.svg';
 import GithubDarkIcon from '../../../assets/images/svg/github.svg';
 import AppIcon from '../../../assets/images/webp/logo_light_mode.webp';
@@ -25,7 +25,8 @@ const ResetAppConfirmationPrompt = lazy(() => import('../ResetAppConfirmationPro
 const SensitiveActionConfirmPrompt = lazy(() => import('../../SensitiveActionConfirmPrompt'));
 const AppShortcutsPrompt = lazy(() => import('../AppShortcutsPrompt'));
 const ClearLocalStoragePrompt = lazy(() => import('../ClearLocalStoragePrompt'));
-const OpenLinkConfirmPrompt = lazy(() => import('../../OpenLinkConfirmPrompt'));
+const isPreview = import.meta.env.MODE === 'preview';
+const sourceUrl = isPreview ? `${homepage}/tree/${preview.branch}` : homepage;
 
 const AboutSettings = () => {
   const {
@@ -59,17 +60,19 @@ const AboutSettings = () => {
     <li className="main-container about-container" id="about-settings-container">
       <div className="title-container text-font-color-highlight dark:text-dark-font-color-highlight mt-1 mb-4 flex items-center text-2xl font-medium">
         <span className="material-icons-round-outlined mr-2">info</span>
-        About
+        {t('settingsPage.about')}
       </div>
       <div className="pl-2">
         <div className="mb-2 flex items-center justify-between p-2 text-lg">
           <div className="flex items-center">
             <Img src={AppIcon} className="aspect-square max-h-12 rounded-md shadow-md" alt="" />
             <div className="ml-4 flex flex-col">
-              <span className="block">{t('common.appName')}</span>
+              <span className="block font-semibold">
+                {isPreview ? 'Knote Preview' : t('common.appName')}
+              </span>
               <span className="text-sm font-light">
                 v{version}{' '}
-                {elapsed && (
+                {isPreview ? ` · Build ${preview.build} · ${author.name}` : elapsed && (
                   <>
                     &bull;{' '}
                     <span
@@ -96,25 +99,17 @@ const AboutSettings = () => {
               </span>
             </div>
           </div>
-          <div className="flex items-center justify-center gap-6">
-            <Img
-              src={isDarkMode ? GithubLightIcon : GithubDarkIcon}
-              className="w-6 cursor-pointer opacity-70! transition-opacity! hover:opacity-100!"
-              alt={t('settingsPage.noraGithubRepo')}
-              showAltAsTooltipLabel
-              onClick={() =>
-                changePromptMenuData(
-                  true,
-                  <OpenLinkConfirmPrompt
-                    link={homepage}
-                    title={t('settingsPage.noraGithubRepo')}
-                  />,
-                  'flex flex-col'
-                )
-              }
-              tabIndex={0}
-            />
-          </div>
+          <Hyperlink
+            link={sourceUrl}
+            linkTitle={t('settingsPage.projectRepository')}
+            className="project-repository"
+            label={
+              <span className="flex items-center gap-2">
+                <Img src={isDarkMode ? GithubLightIcon : GithubDarkIcon} className="w-5" alt="" />
+                {homepage.split('/').slice(-2).join('/')}
+              </span>
+            }
+          />
         </div>
         <ul className="mb-4 list-disc pl-4 text-sm">
           <li>{t('settingsPage.noraDescription')}</li>
@@ -336,44 +331,9 @@ const AboutSettings = () => {
             }}
           />
         </div>
-        <div className="about-description mt-4 text-sm font-light">
-          <div>
-            <Trans
-              i18nKey="settingsPage.contact"
-              components={{
-                Hyperlink: (
-                  <Hyperlink
-                    link={`${bugs.url}/new/choose`}
-                    linkTitle={t('settingsPage.createIssueOnKnoteGithubRepo')}
-                  />
-                )
-              }}
-            />
-          </div>
-          <Hyperlink
-            label={t('settingsPage.emailContact')}
-            link={`mailto:${bugs.email}?subject=Regarding Knote&body=If you found a bug in the app, please try to attach the log file of the app with a detailed explanation of the bug.%0d%0a%0d%0aYou can get to it by going to  Settings > About > Open Log File.`}
-            linkTitle={t('settingsPage.emailContact')}
-            noValidityCheck
-          />
-          <br />
-          <div className="mt-6 text-sm">
-            <Trans
-              i18nKey="settingsPage.loveKnote"
-              components={{
-                span: (
-                  <span className="heart text-font-color-crimson dark:text-font-color-crimson" />
-                ),
-                Hyperlink: (
-                  <Hyperlink
-                    link={author.url}
-                    linkTitle={t('settingsPage.authorGithubProfile')}
-                    className="mr-1"
-                  />
-                )
-              }}
-            />
-          </div>
+        <div className="about-description mt-6 flex flex-wrap items-center gap-4 text-sm">
+          <Hyperlink link={bugs.url} label={t('settingsPage.feedbackGuide')} />
+          <span>{t('settingsPage.forkCredits', { maintainer: author.name })}</span>
         </div>
       </div>
     </li>

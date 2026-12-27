@@ -1,40 +1,16 @@
-# Contributing Guide for Knote
+# Ri-Nai/Knote 反馈与贡献指南
 
-First off, Thank you for deciding to contribute to Nora. It's people like you that make Knote live a long time.
+本仓库的 Issues 和 Discussions 尚未开启。与特定改动有关的问题，可在[预览分支的提交记录](https://github.com/Ri-Nai/Knote/commits/feat/mac-player-polish)中打开对应提交，留下公开评论。
 
-Following these guidelines helps to communicate that you respect the time of the developers managing and developing this open source project. In return, they should reciprocate that respect in addressing your issue, assessing changes, and helping you finalize your pull requests.
+## 报告问题
 
-## Types of contributions
+- 在「设置 → 关于」中确认版本和构建号，注明系统版本、处理器类型和界面语言。
+- 提供最短复现步骤、预期和实际结果。播放问题请注明本地或在线来源，歌词问题请说明时间戳类型。
+- 仅附必要的脱敏截图或日志。请勿公开密钥、Cookie、账号、用户目录、私人歌单或完整的诊断包。
+- 可参考[缺陷模板](ISSUE_TEMPLATE/bug_report.yml)和[功能建议模板](ISSUE_TEMPLATE/feature_request.md)。
 
-> Nora is an open source project and I'd love to receive contributions from the community. These can be bug reports, feature requests or writing code to resolve already existing issues.
+## 验证改动
 
-## Ground Rules
+请从对应分支创建工作分支，保持修改范围集中。运行 `pnpm install --frozen-lockfile`、`pnpm run typecheck` 和 `pnpm test`。界面改动需在实际窗口检查键盘操作、浅色与深色模式及小窗口布局。注明已验证的平台及限制。
 
-> **Responsibilities**
->
-> - Ensure compatibility for Windows and Linux for every change that's accepted.
-> - Create issues for any major changes and enhancements that you wish to make. Discuss things transparently and get community feedback.
-> - Keep feature versions as small as possible, preferably one new feature per version.
-
-## Getting started
-
-> First, always check the Issues panel whether your issue has been already added by another contributor.
-
-#### **For something that is bigger than a few lines:**
-
-> 1.  Create your own fork of the code
-> 2.  Do the changes in your fork
-> 3.  If you like the change and think the project could use it, create a pull request.
-> 4.  Be sure you have followed the code style for the project.
-
-### How to report a bug
-
-> You can follow the [bug report template](./ISSUE_TEMPLATE/bug_report.md) when adding a new bug report for Knote.
-
-### How to suggest a feature or enhancement
-
-> You can follow the [feature request template](./ISSUE_TEMPLATE/bug_report.md) when adding new feature request for Knote.
-
-<br>
-
-##### Created this template with the help of [Nayafia's Contributing Template](https://github.com/nayafia/contributing-template/blob/master/CONTRIBUTING-template.md).
+Apple Silicon 构建与隔离测试见 [macOS 预览说明](../docs/mac-preview.md)。

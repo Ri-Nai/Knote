@@ -8,9 +8,7 @@
 
 Built with Electron and React • Inspired by [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
 
-[![GitHub release](https://img.shields.io/github/package-json/v/Akiyama-sama/knote?color=green&label=latest%20version&style=for-the-badge)](https://github.com/Akiyama-sama/knote/releases/latest)
-[![GitHub license](https://img.shields.io/github/license/Akiyama-sama/knote?style=for-the-badge)](https://github.com/Akiyama-sama/knote/blob/master/LICENSE)
-[![GitHub issues](https://img.shields.io/github/issues/Akiyama-sama/knote?style=for-the-badge)](https://github.com/Akiyama-sama/knote/issues)
+[Ri-Nai/Knote](https://github.com/Ri-Nai/Knote/tree/feat/mac-player-polish) · [AGPL-3.0](LICENSE.txt) · [Feedback](.github/contributing.md)
 
 [Download](#-download) • [Features](#-feature-highlights) • [Build Guide](#%EF%B8%8F-build-from-source) • [Changelog](/CHANGELOG.md) • [简体中文](README.md)
 
@@ -48,14 +46,11 @@ Knote (知音 — "the one who truly understands your music") builds on the Nora
 
 ## macOS preview
 
-Run `pnpm run build:mac-preview` in the local working tree for the Apple Silicon preview. It has a separate data directory from the regular app. Upstream releases and screenshots do not include unpublished changes. See the [preview guide](docs/mac-preview.md) for testing instructions.
+The Apple Silicon preview uses a separate data directory. See the [preview guide](docs/mac-preview.md) for setup and testing.
 
 ## 📥 Download
 
-Head to the **[Releases page](https://github.com/Akiyama-sama/knote/releases) > Assets > choose your platform**, or [download the latest version directly](https://github.com/Akiyama-sama/knote/releases/latest).
-
-> [!NOTE]
-> Windows and macOS builds are provided; on Linux, run from source.
+This branch has no published installer. Clone the branch and install dependencies as described below, then run `pnpm run build:mac-preview` to create `dist/Knote-Preview-arm64.zip`. The gallery shows the upstream UI and differs from the preview.
 
 ## 📸 Gallery
 
@@ -90,19 +85,19 @@ The word being sung lights up as it sounds.
 Clone the repository
 
 ```bash
-git clone https://github.com/Akiyama-sama/knote
+git clone --branch feat/mac-player-polish https://github.com/Ri-Nai/Knote.git
 ```
 
 Navigate to the project folder
 
 ```bash
-cd knote
+cd Knote
 ```
 
 Install dependencies (pnpm required)
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Launch in development mode
@@ -132,15 +127,13 @@ The app itself does not provide, store, or distribute any audio content; all con
 
 ## 🤝 Feedback & Contributing
 
-Found a bug or want a feature? Please reach out through:
-
-- [GitHub Issues](https://github.com/Akiyama-sama/knote/issues) (preferred)
+See the [feedback and contribution guide](.github/contributing.md).
 
 ---
 
 <div align="center">
 
-Made with ❤️ by [Akiyama](https://github.com/Akiyama-sama) • [简体中文](README.md)
+Maintained by Ri-Nai, based on Knote by Akiyama • [简体中文](README.md)
 
 _All songs, artists, albums, and cover art used in demonstrations are property of their respective owners and used for illustrative purposes only._
 

@@ -1,7 +1,7 @@
 import { translate } from '@vitalets/google-translate-api';
 import type { RawResponse } from '@vitalets/google-translate-api/dist/cjs/types';
 
-import { version } from '../../../package.json';
+import { version, repository } from '../../../package.json';
 import parseLyrics, { INSTRUMENTAL_LYRIC_IDENTIFIER } from '../../common/parseLyrics';
 import { getCachedLyrics, updateCachedLyrics } from '../core/getSongLyrics';
 import {
@@ -53,7 +53,7 @@ const getTranslatedLyrics = async (languageCode: string) => {
       const { title, artist, album, lang, length, offset, copyright } =
         getLrcLyricsMetadata(cachedLyrics);
 
-      lyricsArr.push(`[re:Knote (https://github.com/Akiyama-sama/knote)]`);
+      lyricsArr.push(`[re:Knote (${repository.url})]`);
       lyricsArr.push(`[ve:${version}]`);
       lyricsArr.push(`[ti:${title}]`);
 

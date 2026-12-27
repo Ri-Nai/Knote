@@ -365,6 +365,8 @@
   },
 
   "settingsPage": {
+    "feedbackGuide": "Retours et contributions",
+    "forkCredits": "Maintenu par {{maintainer}} · Basé sur Knote d’Akiyama et Nora de Sandakan",
     "settings": "Paramètres",
 
     "appearance": "Apparence",
@@ -504,8 +506,7 @@
 
     "about": "À propos",
     "releasedOn": "Publié le {{val, datetime}}",
-    "noraGithubRepo": "Dépôt GitHub de Knote",
-    "noraGithubIssues": "Issues GitHub de Knote",
+    "projectRepository": "Dépôt GitHub de Knote",
     "noraDescription": "Knote est un lecteur de musique élégant construit avec Electron et React.",
     "noraInspiration": "Inspiré par <Hyperlink>Oto Music for Android</Hyperlink> de Piyush Mamidwar.",
     "otoMusicOnPlayStore": "Oto Music for Android sur le Play Store",
@@ -526,12 +527,7 @@
     "songHistoryDeletionDisclaimer": "Voulez-vous vraiment effacer votre historique ? Cette action est irréversible.",
     "songHistoryDeletionSuccess": "Votre historique a été effacé.",
     "exportAppData": "Exporter les données",
-    "importAppData": "Importer les données",
-    "createIssueOnKnoteGithubRepo": "créer une issue sur $t(settingsPage.noraGithubRepo)",
-    "contact": "Pour tout retour (bugs, suggestions, etc.), veuillez <Hyperlink>$t(settingsPage.createIssueOnKnoteGithubRepo)</Hyperlink>",
-    "emailContact": "ou me contacter par email.",
-    "loveKnote": "Fait avec <span>❤</span> par <Hyperlink>Akiyama</Hyperlink>.",
-    "authorGithubProfile": "Profil GitHub d'Akiyama"
+    "importAppData": "Importer les données"
   },
 
   "artistInfoPage": {
@@ -941,8 +937,7 @@
     "title": "Avertissement - Musixmatch",
     "message": "<li> Musixmatch est une fonctionnalité d'évaluation et peut être retirée à tout moment.</li><li>Knote n'est pas affiliée à Musixmatch.</li><li>Les mainteneurs de cette application appellent à une utilisation responsable de cette fonctionnalité.</li>",
     "implementationNotice": "Implémentation depuis le <Hyperlink/> de Fashni.",
-    "hyperlinkTitle": "Dépôt GitHub MxLRC",
-    "contactAboutComplaints": "Pour toute réclamation, contactez-moi via Discord ou par <Hyperlink>email</Hyperlink>."
+    "hyperlinkTitle": "Dépôt GitHub MxLRC"
   },
 
   "musixmatchSettingsPrompt": {
@@ -983,12 +978,11 @@
   },
 
   "errorPrompt": {
-    "title": "Une erreur est survenue",
-    "sendErrorInfo": "Veuillez nous envoyer un <Hyperlink1>feedback</Hyperlink1> ou <Hyperlink2>créer une issue</Hyperlink2> sur GitHub."
+    "title": "Une erreur est survenue"
   },
 
   "openLinkConfirmPrompt": {
-    "description": "Vous allez ouvrir le lien <span/>.<br/> Ce lien s'ouvrira dans votre navigateur par défaut.",
+    "destination": "Cette adresse s’ouvrira dans votre navigateur par défaut.",
     "doNotVerifyLink": "Ne pas vérifier les liens à l'avenir.",
     "openLink": "Ouvrir le lien"
   },

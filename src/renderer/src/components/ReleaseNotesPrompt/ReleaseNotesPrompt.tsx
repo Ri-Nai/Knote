@@ -22,7 +22,9 @@ const ReleaseNotesPrompt = () => {
   const { updateAppUpdatesState } = useContext(AppUpdateContext);
   const { t } = useTranslation();
 
-  const { isOnline } = useNetworkConnectivity();
+  const { isOnline: connected } = useNetworkConnectivity();
+  const isPreview = import.meta.env.MODE === 'preview';
+  const isOnline = connected && !isPreview;
   const [releaseNotes, setReleaseNotes] = useState<Changelog>(() => parseChangelog(rawChangelog));
 
   const latestUpdatedInfo = useMemo(() => {
@@ -63,6 +65,7 @@ const ReleaseNotesPrompt = () => {
   );
 
   useEffect(() => {
+    if (isPreview) return;
     if (isOnline) {
       updateAppUpdatesState('CHECKING');
 
@@ -81,7 +84,7 @@ const ReleaseNotesPrompt = () => {
           console.error(err);
         });
     } else updateAppUpdatesState('NO_NETWORK_CONNECTION');
-  }, [isOnline, updateAppUpdatesState]);
+  }, [isOnline, isPreview, updateAppUpdatesState]);
 
   const isAppLatestVersion = useMemo(
     () => isLatestVersion(latestUpdatedInfo.version, version),
@@ -135,7 +138,7 @@ const ReleaseNotesPrompt = () => {
           <>
             <h2 className="title-container mb-2 text-center text-3xl font-medium">
               {t('releaseNotesPrompt.changelog')}
-              <ReleaseNotesAppUpdateInfo state={appUpdatesState} />
+              {!isPreview && <ReleaseNotesAppUpdateInfo state={appUpdatesState} />}
             </h2>
             {isOnline && !isAppLatestVersion && (
               <div className="mb-2 grid place-items-center">

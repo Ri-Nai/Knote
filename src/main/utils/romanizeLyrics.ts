@@ -2,7 +2,7 @@ import Kuroshiro from '@sglkc/kuroshiro';
 import KuromojiAnalyzer from '@sglkc/kuroshiro-analyzer-kuromoji';
 import { toRomaji } from 'wanakana';
 
-import { version } from '../../../package.json';
+import { version, repository } from '../../../package.json';
 import { INSTRUMENTAL_LYRIC_IDENTIFIER } from '../../common/parseLyrics';
 import { getCachedLyrics, updateCachedLyrics } from '../core/getSongLyrics';
 import { getLrcLyricsMetadata } from '../core/saveLyricsToLrcFile';
@@ -66,7 +66,7 @@ const romanizeLyrics = async () => {
     const { title, artist, album, lang, length, offset, copyright } =
       getLrcLyricsMetadata(cachedLyrics);
 
-    lyricsArr.push(`[re:Knote (https://github.com/Akiyama-sama/knote)]`);
+    lyricsArr.push(`[re:Knote (${repository.url})]`);
     lyricsArr.push(`[ve:${version}]`);
     lyricsArr.push(`[ti:${title}]`);
 

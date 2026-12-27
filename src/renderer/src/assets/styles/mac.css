@@ -1085,7 +1085,7 @@ html[data-platform='darwin'] {
   .prompt-panel {
     min-width: 0;
   }
-  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet) {
+  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet, .external-link-sheet) {
     background: var(--mac-panel);
     width: min(41rem, 94vw);
     min-height: 0;
@@ -1096,13 +1096,46 @@ html[data-platform='darwin'] {
   .prompt-panel:has(.create-playlist-sheet) {
     width: min(30rem, 94vw);
   }
-  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet) > div:first-child {
+  .prompt-panel:has(.create-playlist-sheet, .add-folders-sheet, .external-link-sheet) > div:first-child {
     margin: 1rem 0 0;
     padding-inline: 1rem;
   }
-  .prompt-menu-inner:has(.create-playlist-sheet, .add-folders-sheet) {
+  .prompt-menu-inner:has(.create-playlist-sheet, .add-folders-sheet, .external-link-sheet) {
     min-height: 0;
     padding: 0 2rem 2rem;
+  }
+  .external-link-sheet .title-container {
+    font-size: 1.375rem;
+    color: var(--mac-label);
+  }
+  .external-link-sheet .link-address {
+    overflow-wrap: anywhere;
+    user-select: text;
+    background: var(--mac-fill);
+    border-radius: var(--mac-radius);
+    padding: 0.75rem 1rem;
+    font: 0.9375rem/1.55 ui-monospace, monospace;
+  }
+  .external-link-sheet .buttons-container {
+    gap: 0.75rem;
+  }
+  .external-link-sheet .buttons-container button.button {
+    width: auto;
+    min-width: 6rem;
+    margin: 0;
+    padding-block: 0.4rem !important;
+  }
+  .external-link-sheet .buttons-container button.open-link {
+    background: var(--mac-blue) !important;
+    color: white !important;
+  }
+  .settings-container .project-repository {
+    color: var(--mac-label);
+    font-size: var(--mac-body);
+    text-decoration: none;
+  }
+  .settings-container .project-repository:hover {
+    text-decoration: underline;
   }
   .create-playlist-sheet .img-container {
     width: 7.5rem;

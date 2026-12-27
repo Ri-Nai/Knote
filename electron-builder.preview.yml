@@ -1,6 +1,7 @@
 # Side-by-side Apple Silicon build with its own preferences, no file or URL associations.
 appId: io.github.ri-nai.knote.preview
 productName: Knote Preview
+copyright: Copyright © 2022-2026 Akiyama · Fork maintained by Ri-Nai
 executableName: Knote Preview
 extraMetadata:
   name: knote-preview

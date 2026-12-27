@@ -292,7 +292,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('io.github.Akiyama-sama.knote');
+  app.setAppUserModelId(isPreview ? 'io.github.ri-nai.knote.preview' : 'io.github.ri-nai.knote');
 }
 
 app

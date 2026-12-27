@@ -1,5 +1,5 @@
 {
-  "app-id": "io.github.Akiyama-sama.knote",
+  "app-id": "io.github.ri-nai.knote",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "24.08",
   "sdk": "org.freedesktop.Sdk",
@@ -39,9 +39,9 @@
         "npm run build:flatpak",
         "cp -a dist/linux*unpacked /app/main",
         "install -Dm755 -t /app/bin/ ../run.sh",
-        "install -Dm644 resources/logo_light_mode.png /app/share/icons/hicolor/scalable/apps/io.github.Akiyama-sama.knote.png",
-        "install -Dm644 flatpak/io.github.Akiyama-sama.knote.desktop /app/share/applications/io.github.Akiyama-sama.knote.desktop",
-        "install -Dm644 flatpak/io.github.Akiyama-sama.knote.metainfo.xml /app/share/metainfo/io.github.Akiyama-sama.knote.appdata.xml"
+        "install -Dm644 resources/logo_light_mode.png /app/share/icons/hicolor/scalable/apps/io.github.ri-nai.knote.png",
+        "install -Dm644 flatpak/io.github.ri-nai.knote.desktop /app/share/applications/io.github.ri-nai.knote.desktop",
+        "install -Dm644 flatpak/io.github.ri-nai.knote.metainfo.xml /app/share/metainfo/io.github.ri-nai.knote.appdata.xml"
       ],
       "subdir": "main",
       "sources": [

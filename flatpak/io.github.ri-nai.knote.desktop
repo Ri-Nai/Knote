@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Terminal=false
-Icon=io.github.Akiyama-sama.knote
+Icon=io.github.ri-nai.knote
 Type=Application
 Categories=Music;
 Exec="/app/bin/run.sh @@ %U @@"

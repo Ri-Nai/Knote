@@ -24,24 +24,27 @@
   ],
   "main": "./out/main/main.js",
   "author": {
-    "email": "lichengyu2005119@gmail.com",
-    "name": "Akiyama",
-    "url": "https://github.com/Akiyama-sama"
+    "name": "Ri-Nai",
+    "url": "https://github.com/Ri-Nai"
   },
-  "homepage": "https://github.com/Akiyama-sama/knote",
+  "contributors": ["Akiyama", "Sandakan"],
+  "homepage": "https://github.com/Ri-Nai/Knote",
+  "preview": {
+    "branch": "feat/mac-player-polish",
+    "build": 7
+  },
   "urls": {
-    "raw_repository_url": "https://raw.githubusercontent.com/Akiyama-sama/knote/"
+    "raw_repository_url": "https://raw.githubusercontent.com/Ri-Nai/Knote/"
   },
   "bugs": {
-    "email": "lichengyu2005119@gmail.com",
-    "url": "https://github.com/Akiyama-sama/knote/issues"
+    "url": "https://github.com/Ri-Nai/Knote/blob/feat/mac-player-polish/.github/contributing.md"
   },
   "releaseNotes": {
-    "md": "https://raw.githubusercontent.com/Akiyama-sama/knote/main/CHANGELOG.md"
+    "md": "https://raw.githubusercontent.com/Ri-Nai/Knote/main/CHANGELOG.md"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Akiyama-sama/knote"
+    "url": "https://github.com/Ri-Nai/Knote"
   },
   "appPreferences": {
     "metadataEditingSupportedExtensions": [

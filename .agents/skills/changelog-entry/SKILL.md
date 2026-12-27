@@ -56,7 +56,7 @@ Locate the top version header (below the introduction block and the tip note). I
 Go to the bottom of `CHANGELOG.md` and add the comparison link in alphabetical/version order:
 
 ```markdown
-[3.2.0-stable]: https://github.com/Akiyama-sama/knote/compare/v3.1.0-stable...v3.2.0-stable
+[3.2.0-stable]: https://github.com/Ri-Nai/Knote/compare/v3.1.0-stable...v3.2.0-stable
 ```
 
 Update the previous version's comparison link to point to the version before it if needed, ensuring the comparison chain is unbroken.

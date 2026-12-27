@@ -8,9 +8,7 @@
 
 基于 Electron 与 React 构建 • 灵感来源于 [Oto Music](https://play.google.com/store/apps/details?id=com.piyush.music&gl=us)
 
-[![GitHub release](https://img.shields.io/github/package-json/v/Akiyama-sama/knote?color=green&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&style=for-the-badge)](https://github.com/Akiyama-sama/knote/releases/latest)
-[![GitHub license](https://img.shields.io/github/license/Akiyama-sama/knote?style=for-the-badge)](https://github.com/Akiyama-sama/knote/blob/master/LICENSE)
-[![GitHub issues](https://img.shields.io/github/issues/Akiyama-sama/knote?style=for-the-badge)](https://github.com/Akiyama-sama/knote/issues)
+[Ri-Nai/Knote](https://github.com/Ri-Nai/Knote/tree/feat/mac-player-polish) · [AGPL-3.0](LICENSE.txt) · [反馈与贡献](.github/contributing.md)
 
 [下载](#-下载) • [功能](#-功能亮点) • [构建指南](#-从源码构建) • [更新日志](/CHANGELOG.md) • [English](README.en.md)
 
@@ -48,16 +46,11 @@
 
 ## macOS 预览版
 
-在本地工作树运行 `pnpm run build:mac-preview` 可生成 Apple Silicon 预览包。预览版与正式版使用不同的资料目录。下方 Releases 链接和示例图来自上游，不包含尚未发布的本地改动。
-
-见[预览版运行、交互与验证说明](docs/mac-preview.md)。
+Apple Silicon 预览版使用独立的资料目录。请查看[运行、交互与验证说明](docs/mac-preview.md)。
 
 ## 📥 下载
 
-前往 **[Releases 页面](https://github.com/Akiyama-sama/knote/releases) > Assets > 选择你的平台**，或[直接下载最新版本](https://github.com/Akiyama-sama/knote/releases/latest)。
-
-> [!NOTE]
-> 目前仅提供 Windows 与 macOS 构建；Linux 可从源码运行。
+此分支暂未发布安装包。按下方步骤克隆分支并安装依赖后，运行 `pnpm run build:mac-preview`，生成的文件为 `dist/Knote-Preview-arm64.zip`。以下截图来自上游版本，预览版界面有所调整。
 
 ## 📸 界面预览
 
@@ -92,19 +85,19 @@
 克隆仓库
 
 ```bash
-git clone https://github.com/Akiyama-sama/knote
+git clone --branch feat/mac-player-polish https://github.com/Ri-Nai/Knote.git
 ```
 
 进入项目目录
 
 ```bash
-cd knote
+cd Knote
 ```
 
 安装依赖（需要 pnpm）
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 以开发模式启动
@@ -134,15 +127,13 @@ pnpm dev
 
 ## 🤝 反馈与贡献
 
-发现 Bug、想要新功能？欢迎通过以下方式反馈：
-
-- [GitHub Issues](https://github.com/Akiyama-sama/knote/issues)（推荐）
+请查看[反馈与贡献指南](.github/contributing.md)。
 
 ---
 
 <div align="center">
 
-由 [Akiyama](https://github.com/Akiyama-sama) 用 ❤️ 制作 • [English](README.en.md)
+由 Ri-Nai 维护，基于 Akiyama 的 Knote • [English](README.en.md)
 
 _演示中出现的所有歌曲、歌手、专辑与封面版权归其各自所有者所有，仅作说明用途。_
 

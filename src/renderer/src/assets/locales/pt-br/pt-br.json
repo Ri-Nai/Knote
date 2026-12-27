@@ -365,6 +365,8 @@
   },
 
   "settingsPage": {
+    "feedbackGuide": "Comentários e contribuições",
+    "forkCredits": "Mantido por {{maintainer}} · Baseado no Knote de Akiyama e no Nora de Sandakan",
     "settings": "Configurações",
 
     "appearance": "Aparência",
@@ -504,8 +506,7 @@
 
     "about": "Sobre",
     "releasedOn": "Lançado em {{val, datetime}}",
-    "noraGithubRepo": "Repositório Github do Knote",
-    "noraGithubIssues": "Issues Github do Knote",
+    "projectRepository": "Repositório GitHub do Knote",
     "noraDescription": "O Knote é um player de música elegante construído com Electron e React.",
     "noraInspiration": "Inspirado por <Hyperlink>Oto Music para Android</Hyperlink> de Piyush Mamidwar.",
     "otoMusicOnPlayStore": "Oto Music para Android na Play Store",
@@ -526,12 +527,7 @@
     "songHistoryDeletionDisclaimer": "Tem certeza de que deseja limpar seu histórico de músicas? Esta ação não pode ser desfeita.",
     "songHistoryDeletionSuccess": "Seu histórico de músicas foi limpo com sucesso.",
     "exportAppData": "Exportar dados do aplicativo",
-    "importAppData": "Importar dados do aplicativo",
-    "createIssueOnKnoteGithubRepo": "criar um issue no $t(settingsPage.noraGithubRepo)",
-    "contact": "Se você tiver algum feedback sobre bugs, solicitações de recursos (etc.) sobre o aplicativo, por favor, <Hyperlink>$t(settingsPage.createIssueOnKnoteGithubRepo)</Hyperlink>",
-    "emailContact": "ou entre em contato pelo meu e-mail.",
-    "loveKnote": "Feito com <span>❤</span> por <Hyperlink>Akiyama</Hyperlink>.",
-    "authorGithubProfile": "Perfil Github do Akiyama"
+    "importAppData": "Importar dados do aplicativo"
   },
 
   "artistInfoPage": {
@@ -942,8 +938,7 @@
     "title": "Aviso de Isenção - Letras do Musixmatch",
     "message": "<li> As letras do Musixmatch são adicionadas como um recurso de avaliação a este software e podem ser removidas a qualquer momento.</li><li>O Knote não é afiliado, autorizado, mantido, patrocinado ou endossado pelo Musixmatch ou qualquer uma de suas afiliadas ou subsidiárias.</li><li>Os mantenedores deste aplicativo apelam à responsabilidade pessoal de seus usuários para usar este recurso de forma justa, conforme pretendido, obedecendo aos direitos autorais implementados pelo Musixmatch.</li>",
     "implementationNotice": "Implementação do repositório Github de Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "Repositório Github MxLRC",
-    "contactAboutComplaints": "Se você tiver alguma reclamação, pode entrar em contato comigo através do servidor Discord do Knote, ou através do meu <Hyperlink>e-mail</Hyperlink>."
+    "hyperlinkTitle": "Repositório Github MxLRC"
   },
 
   "musixmatchSettingsPrompt": {
@@ -984,12 +979,11 @@
   },
 
   "errorPrompt": {
-    "title": "Ocorreu um erro",
-    "sendErrorInfo": "Por favor, envie-nos <Hyperlink1>feedback</Hyperlink1> para melhorar o aplicativo ou <Hyperlink2>crie um issue</Hyperlink2> no Github."
+    "title": "Ocorreu um erro"
   },
 
   "openLinkConfirmPrompt": {
-    "description": "Você está tentando abrir um link que o levará para <span/>.<br/> Este link será aberto em seu navegador padrão.",
+    "destination": "Este endereço será aberto no navegador padrão.",
     "doNotVerifyLink": "Não verificar ao tentar abrir um link.",
     "openLink": "Abrir link"
   },

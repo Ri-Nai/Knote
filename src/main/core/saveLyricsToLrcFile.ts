@@ -3,7 +3,7 @@ import path from 'path';
 
 import { getUserSettings } from '@main/db/queries/settings';
 
-import { version } from '../../../package.json';
+import { version, repository } from '../../../package.json';
 import {
   getAlbumFromLyricsString,
   getArtistFromLyricsString,
@@ -102,7 +102,7 @@ const convertLyricsToLrcFormat = (songLyrics: SongLyrics) => {
 
   const { title, artist, album, length, offset, copyright } = getLrcLyricsMetadata(songLyrics);
 
-  lyricsArr.push(`[re:Knote (https://github.com/Akiyama-sama/knote)]`);
+  lyricsArr.push(`[re:Knote (${repository.url})]`);
   lyricsArr.push(`[ve:${version}]`);
   lyricsArr.push(`[ti:${title}]`);
 

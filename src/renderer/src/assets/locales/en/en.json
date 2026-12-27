@@ -365,6 +365,8 @@
     "empty": "There's nothing here..."
   },
   "settingsPage": {
+    "feedbackGuide": "Feedback and contributions",
+    "forkCredits": "Maintained by {{maintainer}} · Based on Knote by Akiyama and Nora by Sandakan",
     "settings": "Settings",
     "appearance": "Appearance",
     "changeTheme": "Change the theme of the application to your preference.",
@@ -489,8 +491,7 @@
     "saveVerboseLogs": "Save verbose logs",
     "about": "About",
     "releasedOn": "Released on {{val, datetime}}",
-    "noraGithubRepo": "Knote's Github repository",
-    "noraGithubIssues": "Knote's Github issues",
+    "projectRepository": "Knote's GitHub repository",
     "noraDescription": "Knote is an elegant music player built using Electron and React.",
     "noraInspiration": "Inspired by <Hyperlink>Oto Music for Android</Hyperlink> by Piyush Mamidwar.",
     "otoMusicOnPlayStore": "Oto Music for Android on the Play Store",
@@ -511,10 +512,6 @@
     "songHistoryDeletionSuccess": "Your song history has been cleared successfully.",
     "exportAppData": "Export app data",
     "importAppData": "Import app data",
-    "createIssueOnKnoteGithubRepo": "create an issue on $t(settingsPage.noraGithubRepo)",
-    "contact": "If you have any feedback about bugs, feature requests (etc.) about the app, please <Hyperlink>$t(settingsPage.createIssueOnKnoteGithubRepo)</Hyperlink>",
-    "emailContact": "or contact me through my email.",
-    "loveKnote": "Made with <span>❤</span> by <Hyperlink>Akiyama</Hyperlink>.",
     "netease": {
       "navLabel": "NetEase",
       "title": "NetEase Cloud Music",
@@ -542,8 +539,7 @@
       "allowTrialPlayHint": "Off by default. Trials only cover a fraction of the song; a VIP account plays everything without this."
     },
     "userAgreement": "User Agreement & Disclaimer",
-    "userAgreementNotice": "This app is free software under AGPL-3.0, for personal study and research only. By using it you accept the User Agreement & Disclaimer.",
-    "authorGithubProfile": "Akiyama's Github profile"
+    "userAgreementNotice": "This app is free software under AGPL-3.0, for personal study and research only. By using it you accept the User Agreement & Disclaimer."
   },
   "artistInfoPage": {
     "likeArtist": "Like {{name}}",
@@ -929,8 +925,7 @@
     "title": "Disclaimer - Musixmatch Lyrics",
     "message": "<li> Musixmatch Lyrics is added as an evaluation feature to this software and could be removed at any time.</li><li>Knote is in no way affiliated with, authorised, maintained, sponsored or endorsed by Musixmatch Lyrics or any of its affiliates or subsidiaries.</li><li>The maintainers of this application call upon the personal responsibility of its users to use this feature in a fair way, as it is intended to be used by obeying the copyrights implemented by Musixmatch Lyrics.</li>",
     "implementationNotice": "Implementation from Fashni's <Hyperlink/>.",
-    "hyperlinkTitle": "MxLRC Github repository",
-    "contactAboutComplaints": "If you have any complaints, you can contact me through the Knote Discord server, or through my <Hyperlink>email</Hyperlink>."
+    "hyperlinkTitle": "MxLRC Github repository"
   },
   "musixmatchSettingsPrompt": {
     "title": "Musixmatch settings",
@@ -966,11 +961,10 @@
     "title": "Results related to <span/>"
   },
   "errorPrompt": {
-    "title": "An error occurred",
-    "sendErrorInfo": "Please send us <Hyperlink1>feedback</Hyperlink1> to improve the app or <Hyperlink2>create an issue</Hyperlink2> on Github."
+    "title": "An error occurred"
   },
   "openLinkConfirmPrompt": {
-    "description": "You are trying to open a link that will take you to <span/>.<br/> This link will be opened from your default browser.",
+    "destination": "This address will open in your default browser.",
     "doNotVerifyLink": "Do not verify when trying to open a link.",
     "openLink": "Open link"
   },

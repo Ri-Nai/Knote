@@ -255,7 +255,7 @@ async function main() {
   // [4/5] 生成 release 说明 / generate release notes
   log('\n==> [4/5] 生成 release 说明 / generate release notes');
   const tag = args.tag || `v${version}`;
-  // 产品名取自 electron-builder.yml 的 productName(Knote/Melodict 各分支通用)
+  // 产品名取自 electron-builder.yml 的 productName
   // product name comes from electron-builder.yml so it follows each branch's branding
   let productName = 'App';
   try {

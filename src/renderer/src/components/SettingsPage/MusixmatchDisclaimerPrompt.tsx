@@ -1,5 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next';
 
+import { bugs } from '../../../../../package.json';
 import Hyperlink from '../Hyperlink';
 
 const MusixmatchDisclaimerPrompt = () => {
@@ -22,20 +23,7 @@ const MusixmatchDisclaimerPrompt = () => {
         </ul>
 
         <br />
-        <p>
-          <Trans
-            i18nKey="musixmatchDisclaimerPrompt.contactAboutComplaints"
-            components={{
-              Hyperlink: (
-                <Hyperlink
-                  link="mailto:lichengyu2005119@gmail.com?subject=Regarding Knote"
-                  linkTitle="Email"
-                  noValidityCheck
-                />
-              )
-            }}
-          />
-        </p>
+        <Hyperlink label={t('settingsPage.feedbackGuide')} link={bugs.url} />
       </div>
     </div>
   );

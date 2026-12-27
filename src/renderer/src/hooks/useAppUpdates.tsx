@@ -72,6 +72,7 @@ export function useAppUpdates(dependencies: AppUpdatesDependencies) {
    * app state. It never opens the release notes prompt; only the title bar indicator reacts.
    */
   const checkForAppUpdates = useCallback(() => {
+    if (import.meta.env.MODE === 'preview') return;
     if (navigator.onLine) {
       updateAppUpdatesState('CHECKING');
 
@@ -103,6 +104,7 @@ export function useAppUpdates(dependencies: AppUpdatesDependencies) {
 
   useEffect(
     () => {
+      if (import.meta.env.MODE === 'preview') return;
       // Check for app updates on app startup after 5 seconds
       const timeoutId = setTimeout(checkForAppUpdates, 5000);
 
@@ -115,8 +117,7 @@ export function useAppUpdates(dependencies: AppUpdatesDependencies) {
       };
     },
     // Re-run when online status changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isOnline]
+    [isOnline, checkForAppUpdates]
   );
 
   return {

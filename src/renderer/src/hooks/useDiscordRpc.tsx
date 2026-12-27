@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { repository } from '../../../../package.json';
 import { store } from '../store/store';
 
 /**
@@ -59,7 +60,7 @@ export function useDiscordRpc(player: HTMLAudioElement) {
       buttons: [
         {
           label: t('discordrpc.noraOnGitHub'),
-          url: 'https://github.com/Akiyama-sama/knote'
+          url: repository.url
         }
       ]
     };

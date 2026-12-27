@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 > [!TIP]
-> Knote (知音) is a fork of Nora by Sandakan. Everything before 4.0.0 is Nora's history — see the upstream repository for those release notes.
+> Ri-Nai maintains this fork of Knote (知音) by Akiyama, based on Nora by Sandakan. Everything before 4.0.0 is Nora's history — see the upstream repository for those release notes.
 
 ## [4.1.4] - 2026-11-25
 
@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Renamed the app to Knote (知音): branding, appId (`io.github.Akiyama-sama.knote`), About page and repository metadata now point at Akiyama-sama/knote.
+- Renamed the app to Knote (知音) and updated its branding, app ID and repository metadata.
 - Update checks and release notes now read the changelog from the knote repository.
 - Rebranded the macOS app icon and defaulted the UI to the light theme with dynamic themes on.
 - Moved NetEase to third and lyrics analysis to fourth in the settings navigation.

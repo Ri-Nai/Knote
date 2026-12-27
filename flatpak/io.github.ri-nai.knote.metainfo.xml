@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop">
-  <id>io.github.Akiyama-sama.knote</id>
-  <launchable type="desktop-id">io.github.Akiyama-sama.knote.desktop</launchable>
+  <id>io.github.ri-nai.knote</id>
+  <launchable type="desktop-id">io.github.ri-nai.knote.desktop</launchable>
   <name>Knote</name>
-  <developer id="io.github.Akiyama-sama">
-    <name>Akiyama</name>
+  <developer id="io.github.ri-nai">
+    <name>Ri-Nai</name>
   </developer>
   <summary>An elegant music player inspired from Oto Music</summary>
   <project_license>AGPL-3.0</project_license>
   <metadata_license>AGPL-3.0</metadata_license>
-  <url type="homepage">https://github.com/Akiyama-sama/knote</url>
-  <url type="bugtracker">https://github.com/Akiyama-sama/knote/issues</url>
-  <url type="vcs-browser">https://github.com/Akiyama-sama/knote</url>
+  <url type="homepage">https://github.com/Ri-Nai/Knote</url>
+  <url type="bugtracker">https://github.com/Ri-Nai/Knote/blob/feat/mac-player-polish/.github/contributing.md</url>
+  <url type="vcs-browser">https://github.com/Ri-Nai/Knote</url>
   <description>
     <p><em>Experience Everything a Music Player Should Have</em></p>
     <p>Knote is an elegant music player built using Electron and React. It is inspired from Oto Music for Android by Piyush Mamidwar.</p>
@@ -32,53 +32,17 @@
   </description>
   <screenshots>
     <screenshot type="default">
-      <image>
-        https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%200.webp
-      </image>
-      <caption>Main artowork</caption>
+      <image>https://raw.githubusercontent.com/Ri-Nai/Knote/main/resources/other/artwork/home-light.png</image>
+      <caption>Music library</caption>
     </screenshot>
     <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%201.webp</image>
-      <caption>Support for online and offline lyrics</caption>
-    </screenshot>
-
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%202.webp</image>
-      <caption>Switch between light and dark mode</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%203.webp</image>
-      <caption>Supports Last.FM Scrobbling</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%204.webp</image>
-      <caption>Organize your music library with ease</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%205.webp</image>
-      <caption>See how your favorite artists appear on songs and albums</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%206.webp</image>
-      <caption>Keep your favorites closer to you</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%207.webp</image>
-      <caption>Search through your music library easily and efficiently</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%208.webp</image>
-      <caption>Edit song metadata and organize your library</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://github.com/Akiyama-sama/knote/raw/refs/heads/master/resources/other/artwork%209.webp</image>
-      <caption>Listen with the mini player</caption>
+      <image>https://raw.githubusercontent.com/Ri-Nai/Knote/main/resources/other/artwork/fullscreen-lyrics-closeup.png</image>
+      <caption>Fullscreen lyrics</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.0" />
   <releases>
     <release version="3.1.0" date="2024-03-29">
-    <url type="details">https://github.com/Akiyama-sama/knote/blob/master/CHANGELOG.md#310-stable---2025-03-29</url>
     <description>
       <p>🎉 New Features and Updates</p>
       <ul>
